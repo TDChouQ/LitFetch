@@ -1,0 +1,19 @@
+# personal settings, API keys, sign-in state, downloaded papers
+config/*
+!config/settings.example.json
+.runtime/
+.runtime-test/
+downloads/
+*.pdf
+*.caj
+
+# local working notes
+dev/
+_笔记/
+
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+*.bak*
+*.log

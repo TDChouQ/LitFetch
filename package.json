@@ -1,0 +1,13 @@
+{
+  "name": "litfetch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Download papers by DOI or title through open access, publisher APIs or your own university sign-in. CLI and MCP server.",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "bin": { "litfetch": "./litfetch.mjs" },
+  "scripts": {
+    "test": "node --test tests/webvpn.test.mjs tests/anti-bot-and-si.test.mjs tests/wall.test.mjs tests/patches.test.mjs tests/cnki.test.mjs tests/core-r2b.test.mjs tests/core-review-b.test.mjs tests/jobs.test.mjs",
+    "test:browser": "node --test tests/cdp-proxy.test.mjs"
+  }
+}

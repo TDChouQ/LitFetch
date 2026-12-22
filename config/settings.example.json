@@ -1,0 +1,23 @@
+{
+  "school": "webvpn.example.edu",
+  "school_names": ["Example University", "示例大学"],
+  "access_mode": "webvpn",
+  "webvpn": {
+    "base": "https://webvpn.example.edu",
+    "login_url": "https://webvpn.example.edu/login",
+    "key": "wrdvpnisthebest!",
+    "iv": "wrdvpnisthebest!",
+    "login_hosts": ["login.example.edu"]
+  },
+  "download_dir": "downloads",
+  "default_si": false,
+  "max_batch": 30,
+  "pace_seconds": 5,
+  "institutional_per_hour": 60,
+  "institutional_per_day": 200,
+  "prefer_published_version": true,
+  "desktop_notify": true,
+  "chrome_path": "",
+  "chrome_port": 9333,
+  "proxy_port": 3466
+}
