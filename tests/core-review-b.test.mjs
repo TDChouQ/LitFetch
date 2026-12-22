@@ -185,3 +185,14 @@ test("stuck behind WebVPN: an open-access paper is retried directly, a subscript
   assert.deepEqual(calls, ["10.1063/oa webvpn", "10.1063/oa direct", "10.1039/sub webvpn"]);
   assert.deepEqual(res.results.map((r) => r.status), ["downloaded", "publisher_blocked_waiting_user"]);
 });
+
+test("messages name the real site, not the school's WebVPN address", async (t) => {
+  t.after(() => { for (const k of ["BASE", "KEY", "IV"]) delete process.env[`LITFETCH_WEBVPN_${k}`]; });
+  const { opts } = sandbox("site-name");
+  opts.settings.webvpn = { ...opts.settings.webvpn, base: "https://webvpn.some-school.edu" };
+  const url = encode("https://kns.cnki.net/verify/home?x=1", { base: "https://webvpn.some-school.edu" });
+  const runJob = async (job) => [{ title: job.title, status: "publisher_verification_waiting_user", url }];
+  const res = await downloadLiterature(["某篇学位论文"], { ...opts, runJob });
+  assert.match(res.user_actions[0].message, /中国知网/);
+  assert.doesNotMatch(res.user_actions[0].message, /some-school/);
+});
