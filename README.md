@@ -15,7 +15,7 @@
 
 - 目前只在 Windows 上测过，需要 Node.js 22 以上、Python 3、Chrome 或 Edge。没有其他 npm 依赖。
 - WebVPN 只支持网瑞达（wengine）这一种，网址形如 `https://webvpn.学校.edu.cn/https/77726476706e…`。只在一所学校实测过；用了别的系统（EZproxy、深信服、CARSI 等）的学校，只能用开放获取、API 和校园网直连。
-- 实测下成过：ACS、Wiley、Springer Nature、Elsevier、IEEE、IOP、Taylor & Francis、Science、AIP、知网期刊和硕博论文。RSC 时好时坏，经 WebVPN 常卡在验证页。能不能下，最终取决于你学校订了什么。
+- 实测下成过：ACS、Wiley、Springer Nature、Elsevier、IEEE、IOP、Taylor & Francis、Science、AIP、知网期刊和硕博论文。RSC 经 WebVPN 有时会卡在验证页，过一阵一般能下。能不能下，最终取决于你学校订了什么。
 
 ## 开始使用
 
@@ -49,7 +49,7 @@ cd LitFetch
 
 | 内容 | 位置 |
 |---|---|
-| LitFetch 设置（访问方式、下载目录、用量上限、间隔、桌面通知开关 `desktop_notify`） | `config\settings.json` |
+| LitFetch 设置（访问方式、下载目录、用量上限、间隔、桌面通知开关 `desktop_notify`、自动重试开关 `auto_retry`） | `config\settings.json` |
 | 学校入口配置 | `config\school.json` |
 | 出版商 API Key（Elsevier / Springer Nature / IEEE） | `config\credentials.json`，只通过 `litfetch keys set` 写入 |
 | 专用浏览器的登录状态 | `.runtime\chrome-profile\` |
@@ -95,7 +95,7 @@ cd 你存放的位置\LitFetch
 | 弹出了人机验证 | 出版商要求人工验证（ScienceDirect 最常见），浏览器会弹到前台 | 在 LitFetch 浏览器里手动完成验证，然后重新运行这篇。工具不会自动处理验证码 |
 | 无法确认 WebVPN 状态 | 没能检查登录状态，多半是专用浏览器没开 | 运行 `litfetch status` 看看，或者重新 `litfetch login` |
 | 出版商拦截了访问（403） | 对方暂时不让访问 | 过一段时间再试，别连续重试 |
-| 验证页卡住了，不用去点 | 验证页一直自己刷新，或者显示“验证成功”却不跳转，没有东西可点（经 WebVPN 打开 RSC、AIP、Science 时碰到过） | 不用操作，过一段时间再重新下载。开放获取的文章程序会自动改用直连再试一次 |
+| 验证页卡住了，不用操作 | 验证页一直自己刷新，或者显示“验证成功”却不跳转，没有东西可点（经 WebVPN 打开 RSC、AIP、Science 时碰到过） | 什么都不用做，也不会弹通知。开放获取的文章会马上改用直连再试一次；其余的由后台程序在 1、3、8、24 小时后各试一次，下到就存进原来的文件夹。进度用 `litfetch status` 看 |
 | 同一出版社前面的文章正等你完成验证 | 免得一篇弹一个窗口，这家后面的先跳过了 | 完成那一个验证后，把清单重新跑一遍，下过的会自动跳过 |
 | `rate_limited_local` | 到了程序自己的用量上限 | 按提示的时间再来 |
 | `already_downloaded` | 本地已经有这篇，跳过了 | 不用管；要重下加 `--force` |
@@ -103,6 +103,7 @@ cd 你存放的位置\LitFetch
 | `full_text_html_available` | 只拿到网页版全文，没有 PDF | 文件保存在 `FullText\` |
 
 几点说明：
+- 自动重试时不会弹出任何窗口。专用浏览器没开、登录过期或到了用量上限时，它会先等着，不算次数；4 次都没下到就停。不想要就把 `config\settings.json` 里的 `auto_retry` 改成 `false`。
 - Cloudflare 那种 “Just a moment...” 过渡页一般会自己放行，程序会先等它最多 30 秒，还不行就自动重试一次，最后才交给你。
 - 平时专用浏览器是最小化的，新开的页面也都在后台，只有需要你操作时才弹出来。**别关它**，关了 WebVPN 登录就没了。
 - 验证页处理完以后，那个标签页可以自己关掉；不关的话，程序过几小时也会清理。

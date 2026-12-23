@@ -7,6 +7,7 @@ import {
   getAccessStatus,
   isSuccessStatus,
   runEmailCommand,
+  runBackgroundRetries,
   runKeysCommand,
   runSchoolCommand,
   stopAll,
@@ -182,6 +183,7 @@ function printDownloadSummary(res) {
   }
   console.log(`清单文件：${res.manifest}`);
   if (res.index) console.log(`累计索引：${res.index}`);
+  for (const a of res.auto_retry || []) console.log(`稍后自动重试：${a.item}：${a.message}`);
   if (res.user_actions && res.user_actions.length) {
     console.log("");
     console.log("============================================================");
@@ -209,6 +211,12 @@ function printStatus(st) {
       `  机构用量：  近 1 小时 ${st.usage.institutional_last_hour}/${st.usage.institutional_per_hour} 篇，` +
       `近 24 小时 ${st.usage.institutional_last_day}/${st.usage.institutional_per_day} 篇`
     );
+  }
+  if (st.auto_retry?.length) {
+    console.log("自动重试（验证页卡住的，不用操作）：");
+    for (const a of st.auto_retry) {
+      console.log(`  - ${a.item}：${a.state === "gave_up" ? `试了 ${a.attempts} 次没下到，已停止` : `已试 ${a.attempts} 次，下次约 ${a.next_at}`}`);
+    }
   }
   console.log("配置概况：");
   console.log(`  学校 / 模式：${st.config.school || "未设置"} / ${st.config.access_mode}`);
@@ -242,6 +250,11 @@ async function main() {
     console.log(res.message);
     if (res.url) console.log(`当前页面：${res.url}`);
     if (!res.ok) process.exitCode = 1;
+    return;
+  }
+
+  if (cmd === "retry-worker") {
+    await runBackgroundRetries();
     return;
   }
 

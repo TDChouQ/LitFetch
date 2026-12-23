@@ -212,7 +212,7 @@ async function findDownloadCandidates(proxy, target) {
 // Leave a verification page open and raise the window so the user can complete it.
 // Never interacts with the page.
 async function closeOrHandOff(proxy, tab, handOff) {
-  if (!handOff) return closeTab(proxy, tab);
+  if (!handOff || process.env.LITFETCH_BACKGROUND === "1") return closeTab(proxy, tab);
   await fetch(`${proxy}/front?target=${encodeURIComponent(tab)}`, {
     headers: proxyHeaders(),
     signal: AbortSignal.timeout(10000),

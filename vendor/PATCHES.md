@@ -126,3 +126,6 @@ foreach ($f in $files) {
 - 学校信息改为配置项：登录页域名读 `webvpn.login_hosts`（环境变量 `LITFETCH_LOGIN_HOSTS`），学校名称读 `school_names`（`LITFETCH_SCHOOL_NAMES`），代码里不再写死某所学校。
 - 又删除 `references/`（里面指导 AI 自动处理验证，和本项目的原则相反）和 `assets/`（宣传图）。
 - `tests/unit/` 里 6 项测试改成检查 LitFetch 的行为（停用 `--topic`、必须由 core 调用、正文里出现 captcha 等词不算验证页）；1 项文件权限检查在 Windows 上跳过。
+
+## 后台重试
+- `scripts/batch_download.mjs`、`scripts/lib/cnki.mjs`、`scripts/lib/pdf-utils.mjs`：环境变量 `LITFETCH_BACKGROUND=1` 时，碰到验证页只关掉标签页，不把浏览器窗口弹到前台。

@@ -225,7 +225,7 @@ async function withTopLevelRetry(proxy, url, first, attempt) {
     if (wall) {
       // G5: Keep tab open and bring window to front ONLY for VERIFICATION_WAIT_STATUSES.
       // Login walls and 403/blocked pages are closed cleanly so caller can evaluate purchase/other candidates.
-      const isVerification = VERIFICATION_WAIT_STATUSES.has(wall.status);
+      const isVerification = VERIFICATION_WAIT_STATUSES.has(wall.status) && process.env.LITFETCH_BACKGROUND !== "1";
       if (isVerification) {
         keepTab = true;
         await fetch(`${proxy}/front?target=${encodeURIComponent(tab)}`, {

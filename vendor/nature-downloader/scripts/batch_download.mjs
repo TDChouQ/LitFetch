@@ -453,7 +453,8 @@ const VERIFICATION_STATUSES = new Set([
 const deadEndTabs = new Set();
 
 async function handOffIfVerification(proxy, tab) {
-  if (deadEndTabs.has(tab)) return false;
+  // A background retry (LITFETCH_BACKGROUND) must never raise the window or leave tabs behind.
+  if (deadEndTabs.has(tab) || process.env.LITFETCH_BACKGROUND === "1") return false;
   try {
     const page = (await evalJs(proxy, tab, wallSignalsExpr())) || {};
     const wall = classifyWall(page.url || "", page.title || "", "", page);

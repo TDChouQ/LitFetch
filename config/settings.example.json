@@ -17,6 +17,7 @@
   "institutional_per_day": 200,
   "prefer_published_version": true,
   "desktop_notify": true,
+  "auto_retry": true,
   "chrome_path": "",
   "chrome_port": 9333,
   "proxy_port": 3466

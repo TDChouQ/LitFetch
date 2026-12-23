@@ -92,9 +92,9 @@ test("a challenge page that keeps reloading with nothing to click is a loop; one
   assert.equal(real.deadEndReason(), "");
   real.note({ loadId: 4, hasVisibleContent: true, verifiedWaiting: true });
   assert.equal(real.deadEndReason(), VERIFIED_STUCK_REASON);
-  assert.match(userActionFor({ doi: "10.1126/x", status: "publisher_blocked_waiting_user", reason: VERIFIED_STUCK_REASON }).message, /不用去点/);
-  const action = userActionFor({ doi: "10.1039/x", url: "https://pubs.rsc.org/x", status: "publisher_blocked_waiting_user", reason: RELOAD_LOOP_REASON });
-  assert.match(action.message, /不用去点/);
+  for (const reason of [VERIFIED_STUCK_REASON, RELOAD_LOOP_REASON]) {
+    assert.equal(userActionFor({ doi: "10.1039/x", status: "publisher_blocked_waiting_user", reason }), null);
+  }
 });
 
 test("same-page #MOESM anchors are not SI files, whether or not the page is seen through WebVPN", () => {

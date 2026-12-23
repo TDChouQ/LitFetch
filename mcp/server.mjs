@@ -10,6 +10,7 @@ import {
   killChildProcessTree,
   listDownloads,
   openLoginPage,
+  startRetryWorkerIfNeeded,
 } from "../lib/core.mjs";
 import { createJobs, DEFAULT_WAIT_SECONDS } from "../lib/jobs.mjs";
 
@@ -136,6 +137,14 @@ function describeJob(job) {
       text:
         "需要用户操作（请醒目地转告用户）：\n" +
         result.user_actions.map((a) => `- ${a.doi || a.title}：${a.message}`).join("\n"),
+    });
+  }
+  if (result.auto_retry?.length) {
+    content.push({
+      type: "text",
+      text:
+        "以下文献不用用户操作，也不要重新提交，程序会在后台自动重试：\n" +
+        result.auto_retry.map((a) => `- ${a.item}：${a.message}`).join("\n"),
     });
   }
   content.push({ type: "text", text: JSON.stringify(result, null, 2) });
@@ -382,6 +391,8 @@ rl.on("line", (line) => {
     }
   });
 });
+
+startRetryWorkerIfNeeded();
 
 process.stdin.on("end", cleanupAndExit);
 process.on("SIGINT", cleanupAndExit);

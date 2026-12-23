@@ -18,6 +18,7 @@ C:\path\to\LitFetch\mcp\server.mjs
 使用时注意：
 - `out_dir` 必须写绝对路径，写相对路径会报错。
 - 一篇走学校权限通常要半分钟左右，带 SI 更久。很多 AI 客户端对一次工具调用有时间限制，所以约 50 秒还没下完时会先返回 `job_id`，下载在后台继续，AI 再用 `literature_download_status` 查结果。客户端在这之前取消，下载会停下来，已经下好的不会丢。
+- 出版商验证页卡住的文献不用用户操作，也不用重新提交：结果里的 `auto_retry` 会写明后台下次重试的时间，`literature_access_status` 能查进度。
 - 同一时间只能有一个下载任务，不要让两个 AI 同时下。
 - 改了 LitFetch 的代码后，要重启 AI 客户端才会用上新版本。
 - 运行日志写到 stderr（在客户端的 MCP 日志里看），浏览器代理的日志在 `.runtime\cdp-proxy.log`。
