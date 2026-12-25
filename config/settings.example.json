@@ -14,7 +14,7 @@
   "max_batch": 30,
   "pace_seconds": 5,
   "institutional_per_hour": 60,
-  "institutional_per_day": 200,
+  "institutional_per_day": 400,
   "prefer_published_version": true,
   "desktop_notify": true,
   "auto_retry": true,
