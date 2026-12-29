@@ -305,5 +305,11 @@ export function isStuckWall(result) {
 
 /** Which non-published open copies may stand in for the paper after the institutional route gave `result`. */
 export function usableDeferredOa(candidates = [], result = {}) {
-  return isStuckWall(result) ? candidates.filter((c) => c.version === "acceptedVersion") : candidates;
+  const mayWorkLater = isStuckWall(result) || result?.status === STATUS.CARSI_WAITING_USER;
+  return mayWorkLater ? candidates.filter((c) => c.version === "acceptedVersion") : candidates;
+}
+
+/** Browser expression: true/false when the page header does/does not name a signed-in institution (Silverchair sites such as RSC). */
+export function institutionShownExpr() {
+  return `(()=>[...document.querySelectorAll('.at-institution,.institution__name')].some((e)=>e.getClientRects().length>0&&(e.textContent||'').trim().length>1))()`;
 }

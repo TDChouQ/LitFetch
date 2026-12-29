@@ -245,5 +245,6 @@ test("a stuck check falls back to accepted manuscripts only; a refusal may use a
   const copies = [{ version: "submittedVersion" }, { version: "acceptedVersion" }, { version: "" }];
   const stuck = { status: STATUS.PUBLISHER_BLOCKED_WAITING_USER, reason: RELOAD_LOOP_REASON };
   assert.deepEqual(usableDeferredOa(copies, stuck), [{ version: "acceptedVersion" }]);
+  assert.equal(usableDeferredOa(copies, { status: STATUS.CARSI_WAITING_USER }).length, 1);
   assert.equal(usableDeferredOa(copies, { status: STATUS.LIBRARY_NO_PERMISSION }).length, 3);
 });

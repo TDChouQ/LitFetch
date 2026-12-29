@@ -12,7 +12,7 @@ C:\path\to\LitFetch\mcp\server.mjs
 - `literature_download`：`{ items: string[], include_si?: boolean, force?: boolean, out_dir?: string }`（默认只下载正文，不返回 PDF 内容；本地已有的会跳过，`force: true` 才重下）
 - `literature_download_status`：`{ job_id: string, cancel?: boolean }`，查询还没下完的任务，或者停止它
 - `literature_access_status`：检查浏览器、代理、WebVPN 登录状态、用量与配置概况
-- `literature_open_login`：启动 LitFetch 专用浏览器并打开学校 WebVPN 登录页
+- `literature_open_login`：启动 LitFetch 专用浏览器并打开学校 WebVPN 登录页；`publisher` 填 `rsc` 时打开 RSC 的机构登录页
 - `literature_list_downloads`：`{ out_dir?: string }`，列出累计索引 `index.json` 里的已下载记录
 
 使用时注意：

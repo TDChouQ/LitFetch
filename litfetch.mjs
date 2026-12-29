@@ -6,6 +6,7 @@ import {
   downloadLiterature,
   getAccessStatus,
   isSuccessStatus,
+  openPublisherLogin,
   runEmailCommand,
   runBackgroundRetries,
   runKeysCommand,
@@ -20,6 +21,7 @@ function printHelp() {
 用法：
   litfetch school <学校 WebVPN 网址>                设置学校 WebVPN（只需一次）
   litfetch login                                   启动专用浏览器和代理，打开 WebVPN 登录页等待本人登录
+  litfetch login rsc                               打开 RSC 的机构登录页（RSC 不走 WebVPN，要在它自己的网站上登录学校）
   litfetch status                                  查看浏览器、代理、WebVPN 登录状态与配置概况
   litfetch get <条目...> [选项]                     下载文献（默认按 settings.json 的 default_si 决定是否下 SI）
     选项：
@@ -243,6 +245,11 @@ async function main() {
   const [, , cmd, ...rest] = process.argv;
   if (!cmd || cmd === "help" || cmd === "-h" || cmd === "--help") {
     printHelp();
+    return;
+  }
+
+  if (cmd === "login" && rest[0]) {
+    console.log((await openPublisherLogin(rest[0])).message);
     return;
   }
 

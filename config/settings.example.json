@@ -2,6 +2,7 @@
   "school": "webvpn.example.edu",
   "school_names": ["Example University", "示例大学"],
   "access_mode": "webvpn",
+  "direct_publishers": ["rsc"],
   "webvpn": {
     "base": "https://webvpn.example.edu",
     "login_url": "https://webvpn.example.edu/login",

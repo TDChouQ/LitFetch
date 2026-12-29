@@ -170,7 +170,7 @@ test("IOP: the /data page is followed, its file is kept and share buttons are no
 test("stuck behind WebVPN: an open-access paper is retried directly, a subscription paper is not", async () => {
   const { opts } = sandbox("oa-direct");
   const calls = [];
-  const res = await downloadLiterature(["10.1063/oa", "10.1039/sub"], {
+  const res = await downloadLiterature(["10.1063/oa", "10.1088/sub"], {
     ...opts,
     runJob: async (job, _i, ctx) => {
       const doi = job.dois[0];
@@ -182,7 +182,7 @@ test("stuck behind WebVPN: an open-access paper is retried directly, a subscript
       }];
     },
   });
-  assert.deepEqual(calls, ["10.1063/oa webvpn", "10.1063/oa direct", "10.1039/sub webvpn"]);
+  assert.deepEqual(calls, ["10.1063/oa webvpn", "10.1063/oa direct", "10.1088/sub webvpn"]);
   assert.deepEqual(res.results.map((r) => r.status), ["downloaded", "publisher_blocked_waiting_user"]);
 });
 

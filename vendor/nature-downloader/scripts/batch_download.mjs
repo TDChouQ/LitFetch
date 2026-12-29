@@ -33,7 +33,7 @@ import {
   proxyGet,
   proxyHeaders,
 } from "./lib/cdp-utils.mjs";
-import { classifyWall, createReloadLoopTracker, STATUS, usableDeferredOa, isSuccess, wallSignalsExpr } from "./lib/status-codes.mjs";
+import { classifyWall, createReloadLoopTracker, STATUS, usableDeferredOa, institutionShownExpr, isSuccess, wallSignalsExpr } from "./lib/status-codes.mjs";
 import { fetchToFile, fetchAnyToFile, safeRenameSync } from "./lib/pdf-utils.mjs";
 import { transformEntryUrl } from "./lib/webvpn-entry.mjs";
 import {
@@ -279,6 +279,11 @@ async function downloadDoi(proxy, doi, outDir, wantSi, debug, { cleanBundle = fa
       ];
       meta.cand = [...new Set([...publisherExtras, ...ranked])].slice(0, 3);
     }
+    // LitFetch patch: on publishers opened without WebVPN, no school name in the page header means the
+    // user is not signed in there. Only used to explain a failure; open papers download either way.
+    const signedOut = process.env.LITFETCH_PUBLISHER_SIGNIN === "1"
+      && (await evalJs(proxy, tab, institutionShownExpr()).catch(() => null)) === false;
+    const needsSignIn = () => ({ doi, status: STATUS.CARSI_WAITING_USER, url: meta.url, reason: "出版商页面上没有显示学校登录" });
     if (!meta.cand || !meta.cand.length) {
       const html = await captureBrowserFullTextHtml(proxy, tab, outDir, doi, bundleTitle || meta.articleTitle || "");
       if (html) return { doi, ...html, via: meta.url, provider: "web_access", accessMode: "institution_browser" };
@@ -287,7 +292,7 @@ async function downloadDoi(proxy, doi, outDir, wantSi, debug, { cleanBundle = fa
           `[debug][doi] ${doi} no PDF candidates. url=${meta.url||'?'} title=${meta.title||'?'}\n`
         );
       }
-      return { doi, status: STATUS.NO_AUTHORIZED_PDF_FOUND, url: meta.url };
+      return signedOut ? needsSignIn() : { doi, status: STATUS.NO_AUTHORIZED_PDF_FOUND, url: meta.url };
     }
 
     if (cleanBundle && bundleTitle && (!meta.articleTitle || !exactArticleTitleMatch(bundleTitle, meta.articleTitle))) {
@@ -390,6 +395,7 @@ async function downloadDoi(proxy, doi, outDir, wantSi, debug, { cleanBundle = fa
       }
     }
 
+    if (signedOut) return needsSignIn();
     // LitFetch patch (G5): evaluate purchase-only after candidates fail (with institutional-access guard).
     if (await pageOffersPurchaseOnly(proxy, tab)) {
       return {
@@ -825,7 +831,7 @@ async function routeDoiDownload(doi, args, context) {
   const tryDeferredOaFallback = async (instResult) => {
     if (!oaResult?.deferredOaCandidates?.length) return null;
     if (isProxyErrorResult(instResult) || VERIFICATION_STATUSES.has(instResult?.status)) return null;
-    // LitFetch patch: a stuck check may clear up later, and a saved file ends the retries. So take only the
+    // LitFetch patch: a stuck check may clear up and a sign-in can be renewed, but a saved file ends the retries. So take only the
     // peer-reviewed accepted manuscript here, not a preprint whose content can differ from the paper.
     const candidates = usableDeferredOa(oaResult.deferredOaCandidates, instResult);
     if (!candidates.length) return null;

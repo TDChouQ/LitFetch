@@ -134,3 +134,7 @@ foreach ($f in $files) {
 - `scripts/lib/open-access.mjs`：NCBI 在 2026 年 8 月停用了 `oa.fcgi`，PMC 全文改从官方公开存储 `pmc-oa-opendata` 取，只取正文 PDF、取最新版本。新增 OpenAlex，用来找大学机构库里的 PDF；只收开放的，跳过补充材料。
 - `scripts/lib/open-access-provider.mjs`：在 Unpaywall 之后查 OpenAlex。
 - `scripts/lib/status-codes.mjs`、`scripts/batch_download.mjs`：验证页卡住时，非正式版里只接受作者接受稿，不用预印本顶替。
+
+## RSC 默认直连（0.4.0）
+- `scripts/batch_download.mjs`：环境变量 `LITFETCH_PUBLISHER_SIGNIN=1` 时，下载失败且页面顶部没有显示学校名，就报“需要在出版商网站登录”，不再报“没找到 PDF”。
+- `scripts/lib/status-codes.mjs`：新增 `institutionShownExpr`；需要登录时，非正式版也只接受作者接受稿。

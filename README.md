@@ -15,7 +15,7 @@
 
 - 目前只在 Windows 上测过，需要 Node.js 22 以上、Python 3、Chrome 或 Edge。没有其他 npm 依赖。
 - WebVPN 只支持网瑞达（wengine）这一种，网址形如 `https://webvpn.学校.edu.cn/https/77726476706e…`。只在一所学校实测过；用了别的系统（EZproxy、深信服、CARSI 等）的学校，只能用开放获取、API 和校园网直连。
-- 实测下成过：ACS、Wiley、Springer Nature、Elsevier、IEEE、IOP、Taylor & Francis、Science、AIP、知网期刊和硕博论文。RSC 和牛津大学出版社（OUP）的网站现在经 WebVPN 基本打不开，验证页会一直自己刷新；这两家的开放获取文章，如果 PubMed Central 或大学机构库里有 PDF，会从那里下，其余的开放获取文章可以自己过一次验证再直连下：先在 LitFetch 浏览器里打开一篇，等验证页过去，再加 `--direct` 运行。RSC 的订阅文章，先在那个页面上选学校、走机构登录，之后同样加 `--direct`（在一所学校实测可行；OUP 没试过）。能不能下，最终取决于你学校订了什么。
+- 实测下成过：ACS、Wiley、Springer Nature、Elsevier、IEEE、IOP、Taylor & Francis、Science、AIP、知网期刊和硕博论文。RSC 不走 WebVPN，程序会直接打开它的网站；订阅文章要先在 RSC 自己的网站上登录一次学校（`litfetch login rsc`，需要你的学校在 RSC 的机构列表里）。牛津大学出版社（OUP）经 WebVPN 基本打不开，只有 PubMed Central 或大学机构库里有 PDF 的开放获取文章能自动下。能不能下，最终取决于你学校订了什么。
 
 ## 开始使用
 
@@ -49,7 +49,7 @@ cd LitFetch
 
 | 内容 | 位置 |
 |---|---|
-| LitFetch 设置（访问方式、下载目录、用量上限、间隔、桌面通知开关 `desktop_notify`、自动重试开关 `auto_retry`） | `config\settings.json` |
+| LitFetch 设置（访问方式、下载目录、用量上限、间隔、桌面通知开关 `desktop_notify`、自动重试开关 `auto_retry`、不走 WebVPN 的出版社 `direct_publishers`） | `config\settings.json` |
 | 学校入口配置 | `config\school.json` |
 | 出版商 API Key（Elsevier / Springer Nature / IEEE） | `config\credentials.json`，只通过 `litfetch keys set` 写入 |
 | 专用浏览器的登录状态 | `.runtime\chrome-profile\` |
@@ -71,6 +71,7 @@ cd 你存放的位置\LitFetch
 |---|---|
 | 设置学校 WebVPN（只需一次） | `.\litfetch.cmd school https://webvpn.example.edu` |
 | 打开专用浏览器，自己登录 WebVPN | `.\litfetch.cmd login` |
+| 在 RSC 网站上登录学校（下 RSC 订阅文章前登一次） | `.\litfetch.cmd login rsc` |
 | 查看是否已登录、配置情况 | `.\litfetch.cmd status` |
 | 下载正文 | `.\litfetch.cmd get 10.1016/j.xxx.2025.01.001` |
 | 同时下载 SI | `.\litfetch.cmd get 10.1016/j.xxx.2025.01.001 --si` |
@@ -93,9 +94,11 @@ cd 你存放的位置\LitFetch
 | WebVPN 登录已失效 | 登录状态过期了，这一批里剩下的机构下载会直接跳过，不再一篇篇去撞 | 运行 `litfetch login`，在弹出的浏览器里重新登录 |
 | WebVPN 仍然有效，但出版商页面要求登录 | 出版商自己的登录页，不是 WebVPN 的问题 | 到 LitFetch 浏览器里找“机构登录 / Access through your institution”，或者过几分钟再试 |
 | 弹出了人机验证 | 出版商要求人工验证（ScienceDirect 最常见），浏览器会弹到前台 | 在 LitFetch 浏览器里手动完成验证，然后重新运行这篇。工具不会自动处理验证码 |
+| RSC 上还没有登录学校 | RSC 的机构登录没做过，或者过期了 | 浏览器会弹出 RSC 的机构登录页，选学校、自己登录，再重新下载 |
+| RSC 弹出了人机验证 | RSC 隔一阵就要你点一次验证 | 在弹出的 LitFetch 浏览器里点一下。程序最多等 2 分钟，通过后自动接着下 |
 | 无法确认 WebVPN 状态 | 没能检查登录状态，多半是专用浏览器没开 | 运行 `litfetch status` 看看，或者重新 `litfetch login` |
 | 出版商拦截了访问（403） | 对方暂时不让访问 | 过一段时间再试，别连续重试 |
-| 验证页卡住了，不用操作 | 验证页一直自己刷新，或者显示“验证成功”却不跳转，没有东西可点（经 WebVPN 打开 RSC、OUP、AIP、Science 时碰到过） | 什么都不用做，也不会弹通知。开放获取的文章会马上改用直连再试一次；其余的由后台程序在 1、3、8、24 小时后各试一次，下到就存进原来的文件夹。进度用 `litfetch status` 看 |
+| 验证页卡住了，不用操作 | 验证页一直自己刷新，或者显示“验证成功”却不跳转，没有东西可点（经 WebVPN 打开 OUP、AIP、Science 时碰到过） | 什么都不用做，也不会弹通知。开放获取的文章会马上改用直连再试一次；其余的由后台程序在 1、3、8、24 小时后各试一次，下到就存进原来的文件夹。进度用 `litfetch status` 看 |
 | 同一出版社前面的文章正等你完成验证 | 免得一篇弹一个窗口，这家后面的先跳过了 | 完成那一个验证后，把清单重新跑一遍，下过的会自动跳过 |
 | `rate_limited_local` | 到了程序自己的用量上限 | 按提示的时间再来 |
 | `already_downloaded` | 本地已经有这篇，跳过了 | 不用管；要重下加 `--force` |

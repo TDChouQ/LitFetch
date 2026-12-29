@@ -11,6 +11,7 @@ import {
   killChildProcessTree,
   listDownloads,
   openLoginPage,
+  openPublisherLogin,
   startRetryWorkerIfNeeded,
 } from "../lib/core.mjs";
 import { createJobs, DEFAULT_WAIT_SECONDS } from "../lib/jobs.mjs";
@@ -81,10 +82,12 @@ const TOOLS = [
   },
   {
     name: "literature_open_login",
-    description: "启动 LitFetch 专用浏览器与 CDP 代理，并打开学校 WebVPN 登录页，提示用户本人完成登录（含动态口令）。",
+    description: "启动 LitFetch 专用浏览器与 CDP 代理，并打开学校 WebVPN 登录页，提示用户本人完成登录（含动态口令）。publisher 填 rsc 时改为打开 RSC 的机构登录页（RSC 不走 WebVPN）。",
     inputSchema: {
       type: "object",
-      properties: {},
+      properties: {
+        publisher: { type: "string", enum: ["rsc"], description: "可选：要在出版商自己网站上登录学校时填，例如 rsc" },
+      },
       additionalProperties: false,
     },
   },
@@ -245,7 +248,7 @@ async function handleToolCall(name, args = {}, { signal, progressToken } = {}) {
   }
 
   if (name === "literature_open_login") {
-    const res = await openLoginPage();
+    const res = args.publisher ? await openPublisherLogin(args.publisher) : await openLoginPage();
     return {
       content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
       isError: false,
