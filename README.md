@@ -15,7 +15,7 @@
 
 - 目前只在 Windows 上测过，需要 Node.js 22 以上、Python 3、Chrome 或 Edge。没有其他 npm 依赖。
 - WebVPN 只支持网瑞达（wengine）这一种，网址形如 `https://webvpn.学校.edu.cn/https/77726476706e…`。只在一所学校实测过；用了别的系统（EZproxy、深信服、CARSI 等）的学校，只能用开放获取、API 和校园网直连。
-- 实测下成过：ACS、Wiley、Springer Nature、Elsevier、IEEE、IOP、Taylor & Francis、Science、AIP、知网期刊和硕博论文。RSC 和牛津大学出版社（OUP）的网站现在经 WebVPN 基本打不开，验证页会一直自己刷新；这两家的开放获取文章，如果 PubMed Central 或大学机构库里有 PDF，会从那里下，其余的要在自己的浏览器里手动下。能不能下，最终取决于你学校订了什么。
+- 实测下成过：ACS、Wiley、Springer Nature、Elsevier、IEEE、IOP、Taylor & Francis、Science、AIP、知网期刊和硕博论文。RSC 和牛津大学出版社（OUP）的网站现在经 WebVPN 基本打不开，验证页会一直自己刷新；这两家的开放获取文章，如果 PubMed Central 或大学机构库里有 PDF，会从那里下，其余的开放获取文章可以自己过一次验证再直连下：先在 LitFetch 浏览器里打开一篇，等验证页过去，再加 `--direct` 运行。订阅文章要在自己的浏览器里手动下。能不能下，最终取决于你学校订了什么。
 
 ## 开始使用
 

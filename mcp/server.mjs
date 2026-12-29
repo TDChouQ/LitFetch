@@ -2,6 +2,7 @@
 // Hand-written JSON-RPC 2.0 MCP server over stdio for LitFetch.
 // Zero external dependencies. stdout emits ONLY JSON-RPC messages; logs go to stderr.
 
+import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import {
@@ -22,7 +23,7 @@ const SUPPORTED_PROTOCOL_VERSIONS = new Set([
 
 const SERVER_INFO = {
   name: "litfetch",
-  version: "0.2.0",
+  version: JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version,
 };
 
 const TOOLS = [

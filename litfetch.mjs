@@ -196,7 +196,8 @@ function printDownloadSummary(res) {
 }
 
 function printStatus(st) {
-  console.log("LitFetch 状态概况：");
+  const { version } = JSON.parse(fs.readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+  console.log(`LitFetch ${version} 状态概况：`);
   console.log(`  专用浏览器：${st.browser.running ? "运行中" : "未运行"}（端口 ${st.browser.port}${st.browser.pid ? `，PID ${st.browser.pid}` : ""}）`);
   console.log(`  CDP 代理：  ${st.proxy.running ? "运行中" : "未运行"}（端口 ${st.proxy.port}${st.proxy.pid ? `，PID ${st.proxy.pid}` : ""}）`);
   const loginStr =
