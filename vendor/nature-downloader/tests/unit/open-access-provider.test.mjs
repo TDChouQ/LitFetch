@@ -13,9 +13,9 @@ describe("OA provider waterfall", () => {
       outDir: fs.mkdtempSync(path.join(os.tmpdir(), "oa-")),
       fetchImpl: async (url) => {
         calls.push(String(url));
-        if (String(url).includes("oa.fcgi")) return new Response(`<OA><records><record><link format="pdf" href="https://ftp.ncbi.nlm.nih.gov/a.pdf" /></record></records></OA>`);
+        if (String(url).includes("list-type=2")) return new Response("<Key>PMC123.1/PMC123.1.pdf</Key>");
         if (String(url).includes("unpaywall")) return Response.json({ is_oa: true, best_oa_location: { url_for_pdf: "https://repo.example/a.pdf" }, oa_locations: [] });
-        if (String(url).includes("ftp.ncbi")) return new Response(Buffer.from("%PDF-1.7\nPMC"), { headers: { "content-type": "application/pdf" } });
+        if (String(url).includes("PMC123.1.pdf")) return new Response(Buffer.from("%PDF-1.7\nPMC"), { headers: { "content-type": "application/pdf" } });
         throw new Error(`unexpected URL ${url}`);
       },
     });

@@ -296,3 +296,14 @@ export function isSuccess(status) {
     || status === STATUS.ALREADY_DOWNLOADED
   );
 }
+
+/** The publisher's check is stuck with nothing on the page for the user to do. */
+export function isStuckWall(result) {
+  return result?.status === STATUS.PUBLISHER_BLOCKED_WAITING_USER
+    && /没有可以手动操作的内容/.test(`${result.reason || ""} ${result.err || ""}`);
+}
+
+/** Which non-published open copies may stand in for the paper after the institutional route gave `result`. */
+export function usableDeferredOa(candidates = [], result = {}) {
+  return isStuckWall(result) ? candidates.filter((c) => c.version === "acceptedVersion") : candidates;
+}

@@ -129,3 +129,8 @@ foreach ($f in $files) {
 
 ## 后台重试
 - `scripts/batch_download.mjs`、`scripts/lib/cnki.mjs`、`scripts/lib/pdf-utils.mjs`：环境变量 `LITFETCH_BACKGROUND=1` 时，碰到验证页只关掉标签页，不把浏览器窗口弹到前台。
+
+## 开放获取来源更新（2026-12-29）
+- `scripts/lib/open-access.mjs`：NCBI 在 2026 年 8 月停用了 `oa.fcgi`，PMC 全文改从官方公开存储 `pmc-oa-opendata` 取，只取正文 PDF、取最新版本。新增 OpenAlex，用来找大学机构库里的 PDF；只收开放的，跳过补充材料。
+- `scripts/lib/open-access-provider.mjs`：在 Unpaywall 之后查 OpenAlex。
+- `scripts/lib/status-codes.mjs`、`scripts/batch_download.mjs`：验证页卡住时，非正式版里只接受作者接受稿，不用预印本顶替。

@@ -55,19 +55,6 @@ export async function findArxivByTitle(title, { fetchImpl = fetch } = {}) {
   return parseArxivAtom(await response.text(), title);
 }
 
-export function parsePmcOaXml(xml = "") {
-  const links = [];
-  const linkRe = /<link\b([^>]+)>/gi;
-  for (const match of String(xml).matchAll(linkRe)) {
-    const attrs = match[1];
-    const format = (attrs.match(/\bformat=["']([^"']+)/i) || [])[1] || "";
-    const href = (attrs.match(/\bhref=["']([^"']+)/i) || [])[1] || "";
-    if (!href || !/pdf/i.test(format)) continue;
-    links.push({ source: "pmc", url: href, format: "pdf", version: "publishedVersion", license: "pmc-oa" });
-  }
-  return links;
-}
-
 export function parseUnpaywallRecord(record = {}) {
   if (!record?.is_oa) return [];
   const locations = [record.best_oa_location, ...(record.oa_locations || [])].filter(Boolean);
@@ -102,11 +89,64 @@ export function rankOaCandidates(candidates = []) {
   });
 }
 
+const PMC_BUCKET = "https://pmc-oa-opendata.s3.amazonaws.com/";
+
+/** Object list of one PMC article -> its main PDF, newest version first. Supplementary PDFs have other names. */
+export function parsePmcBucketListing(xml = "", pmcid = "") {
+  const id = String(pmcid).toUpperCase();
+  const versions = [];
+  for (const [, key] of String(xml).matchAll(/<Key>([^<]+)<\/Key>/g)) {
+    const match = key.match(/^(PMC\d+)\.(\d+)\/\1\.\2\.pdf$/);
+    if (match && match[1] === id) versions.push({ key, version: Number(match[2]) });
+  }
+  return versions
+    .sort((a, b) => b.version - a.version)
+    .map(({ key }) => ({ source: "pmc", url: PMC_BUCKET + key, format: "pdf", version: "publishedVersion", license: "pmc-oa" }));
+}
+
+// NCBI retired the old lookup (oa.fcgi) in August 2026; its replacement is this public bucket
+// (https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/). The trailing dot keeps PMC123 from matching PMC1234.
 export async function findPmcCandidates(pmcid, { fetchImpl = fetch } = {}) {
-  if (!pmcid) return [];
-  const response = await fetchImpl(`https://www.ncbi.nlm.nih.gov/pmc/utils/oa/oa.fcgi?id=${encodeURIComponent(pmcid)}`, { signal: AbortSignal.timeout(30000) });
+  const id = String(pmcid || "").trim().toUpperCase();
+  if (!/^PMC\d+$/.test(id)) return [];
+  const response = await fetchImpl(`${PMC_BUCKET}?list-type=2&prefix=${id}.`, { signal: AbortSignal.timeout(30000) });
   if (!response.ok) return [];
-  return parsePmcOaXml(await response.text());
+  return parsePmcBucketListing(await response.text(), id);
+}
+
+const SUPPLEMENT_PDF_RE = /(?:[-_]s\d{3}|suppl?[^/]*|supporting[^/]*|[-_]esi\d*|mmc\d+)\.pdf(?:$|[?#])/i;
+
+/** Copies in university and subject repositories. The publisher's own copy and PMC have their own routes. */
+export function parseOpenAlexRecord(record = {}) {
+  const seen = new Set();
+  const out = [];
+  for (const location of record?.locations || []) {
+    const url = location?.pdf_url || "";
+    if (!location?.is_oa || !/^https?:\/\//i.test(url) || seen.has(url)) continue;
+    if (location.source?.type !== "repository" || SUPPLEMENT_PDF_RE.test(url)) continue;
+    if (/(^|\.)ncbi\.nlm\.nih\.gov$/i.test(new URL(url).hostname)) continue;
+    seen.add(url);
+    out.push({
+      source: "repository",
+      resolver: "openalex",
+      url,
+      format: "pdf",
+      hostType: "repository",
+      version: location.version || "",
+      license: location.license || "",
+    });
+  }
+  return out;
+}
+
+export async function findOpenAlexCandidates(doi, { fetchImpl = fetch } = {}) {
+  if (!doi) return [];
+  const response = await fetchImpl(`https://api.openalex.org/works/doi:${encodeURIComponent(doi)}?select=locations`, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!response.ok) return [];
+  return parseOpenAlexRecord(await response.json());
 }
 
 export async function findUnpaywallCandidates(doi, email, { fetchImpl = fetch } = {}) {

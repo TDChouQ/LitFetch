@@ -1,5 +1,6 @@
 import { saveFullTextResponse } from "./direct-download.mjs";
 import {
+  findOpenAlexCandidates,
   findPmcCandidates,
   fetchUnpaywallRecord,
   parseUnpaywallRecord,
@@ -101,7 +102,9 @@ export async function downloadOpenAccessArticle(article, {
   const publisher = article.publisherPdfUrl && isOpenLicense(article.license)
     ? [{ source: "publisher_oa", url: article.publisherPdfUrl, format: "pdf", version: "publishedVersion", license: article.license }]
     : [];
-  const combined = [...unpaywall, ...publisher];
+  const known = new Set(unpaywall.map((c) => c.url));
+  const openAlex = (await findOpenAlexCandidates(article.doi, { fetchImpl }).catch(() => [])).filter((c) => !known.has(c.url));
+  const combined = [...unpaywall, ...publisher, ...openAlex];
   let deferredOaCandidates = [];
   let immediateCandidates = combined;
   if (deferNonPublished) {

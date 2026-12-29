@@ -9,6 +9,8 @@ import {
   mapLegacyStatus,
   isUserHandoff,
   isSuccess,
+  usableDeferredOa,
+  RELOAD_LOOP_REASON,
 } from "../../scripts/lib/status-codes.mjs";
 import { isHtmlResponse, isPdfHead, shouldRejectHtmlResponse } from "../../scripts/lib/pdf-utils.mjs";
 
@@ -237,4 +239,11 @@ describe("isHtmlResponse", () => {
     assert.equal(shouldRejectHtmlResponse(html), false);
     assert.equal(shouldRejectHtmlResponse(html, true), true);
   });
+});
+
+test("a stuck check falls back to accepted manuscripts only; a refusal may use any open copy", () => {
+  const copies = [{ version: "submittedVersion" }, { version: "acceptedVersion" }, { version: "" }];
+  const stuck = { status: STATUS.PUBLISHER_BLOCKED_WAITING_USER, reason: RELOAD_LOOP_REASON };
+  assert.deepEqual(usableDeferredOa(copies, stuck), [{ version: "acceptedVersion" }]);
+  assert.equal(usableDeferredOa(copies, { status: STATUS.LIBRARY_NO_PERMISSION }).length, 3);
 });
