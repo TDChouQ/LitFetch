@@ -149,3 +149,11 @@ foreach ($f in $files) {
 - `scripts/lib/status-codes.mjs`：导出 `isCheckTitle`，判断验证页标题的规则只留一份。
 - `scripts/lib/litfetch-patches.mjs`：Wiley 的 PDF 向文章所在的那个域名要（《Advanced》系列期刊在 `advanced.onlinelibrary.wiley.com`，向主站要只会得到网页）。
 - `scripts/lib/status-codes.mjs`、`scripts/batch_download.mjs`：PDF 没取到或被限速时，不再拿预印本顶替，因为一旦存了文件就不会再重试；用了免费版本时写明正式版为什么没拿到。
+
+## Sage 国内站（0.5.1）
+- `scripts/lib/litfetch-patches.mjs`、`scripts/batch_download.mjs`：Sage 在国内会转到 `sage.cnpereading.com`，PDF 只有按钮没有链接；从页面数据里取本篇的编号，用按钮背后的地址取 PDF。
+
+## 标签页里打开的 PDF 当场保存（0.5.1）
+
+- `scripts/lib/pdf-utils.mjs`：`withTopLevelRetry` 在标签页里打开 PDF 链接时，先让 CDP 代理（`/keep-pdf`）把收到的 PDF 存下来，不再让页面脚本重新请求一次。PDF 阅读页常常不许脚本读取文件，重新请求还可能让出版社再弹一次人机验证。
+- 遇到人机验证时标签页照旧交给用户，不做任何自动点击；用户通过后，同一地址给出的 PDF 直接存为这篇文章。用户在这个标签页里打开别的地址，不会被存。

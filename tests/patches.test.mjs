@@ -6,6 +6,8 @@ import {
   filterSiLinks,
   rankMainPdfCandidates,
   ieeeCandidates,
+  sageChinaCandidates,
+  sageChinaIdsExpr,
   wileyCandidates,
   siExtension,
   purchaseOnlyText,
@@ -181,4 +183,15 @@ test("purchaseOnlyText distinguishes paywall pages from entitled institutional p
     false
   );
   assert.equal(purchaseOnlyText("Abstract: Lithium-ion battery cathode regeneration."), false);
+});
+
+test("Sage's site for China: the PDF address is built for this paper, not for a recommended one", () => {
+  const entry = (id, doi) => `\\"articleId\\":\\"${id}\\",\\"doi\\":\\"${doi}\\"`;
+  const html = `${entry("A".repeat(32), "10.1177/OTHER")} ${entry("B".repeat(32), "10.1177/0734242X1")}`;
+  const read = (hostname) => JSON.parse(new Function("location", "document", `return ${sageChinaIdsExpr()}`)({ hostname }, { documentElement: { outerHTML: html } }));
+  assert.deepEqual(read("example.org"), []);
+  const ids = read("sage.cnpereading.com");
+  assert.equal(ids.length, 2);
+  assert.deepEqual(sageChinaCandidates("10.1177/0734242x1", ids), [`https://sage.cnpereading.com/website/journal/download?articleId=${"B".repeat(32)}`]);
+  assert.deepEqual(sageChinaCandidates("10.1177/missing", ids), []);
 });

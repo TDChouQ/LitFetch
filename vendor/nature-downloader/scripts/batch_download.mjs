@@ -48,6 +48,8 @@ import {
   rankMainPdfCandidates,
   ieeeCandidates,
   scienceDirectCandidates,
+  sageChinaCandidates,
+  sageChinaIdsExpr,
   wileyCandidates,
   siExtension,
   purchaseOnlyText,
@@ -279,6 +281,7 @@ async function downloadDoi(proxy, doi, outDir, wantSi, debug, { cleanBundle = fa
       const publisherExtras = [
         ...ieeeCandidates(decodedLanding, transformEntryUrl),
         ...wileyCandidates(doi, decodedLanding, transformEntryUrl),
+        ...sageChinaCandidates(doi, JSON.parse(await evalJs(proxy, tab, sageChinaIdsExpr()).catch(() => "[]") || "[]")),
       ];
       const found = [...publisherExtras, ...ranked];
       meta.cand = [...new Set(found.length ? found : scienceDirectCandidates(decodedLanding, transformEntryUrl))].slice(0, 3);

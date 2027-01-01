@@ -150,3 +150,38 @@ test("a file another program holds open for a moment is still written, and a sta
   assert.equal(withFileLock(file, () => 7), 7);
   assert.deepEqual(fs.readdirSync(path.dirname(file)), ["x.json"]);
 });
+
+test("papers of one publisher are fetched one after the other, results keep the order asked for", async () => {
+  const asked = [];
+  const list = ["10.1016/a", "10.1021/b", "10.1016/c", "10.1021/d"];
+  const res = await downloadLiterature(list, { ...options("grouped"), runJob: async (job) => {
+    asked.push(job.dois[0]);
+    return [{ doi: job.dois[0], status: "downloaded", route: "web_access" }];
+  } });
+  assert.deepEqual(asked, ["10.1016/a", "10.1016/c", "10.1021/b", "10.1021/d"]);
+  assert.deepEqual(res.results.map((r) => r.doi), list);
+});
+
+test("the PDF saved by the tab the user has cleared is taken as it is, the held-back papers follow", async () => {
+  const opts = options("kept");
+  const asked = [];
+  let passed = false;
+  const res = await downloadLiterature(["10.1016/a", "10.1016/b"], {
+    ...opts,
+    waitForCheckImpl: async () => {
+      fs.mkdirSync(path.join(opts.outDir, "PDFs"), { recursive: true });
+      fs.writeFileSync(path.join(opts.outDir, "PDFs", "10.1016_a.pdf"), `%PDF-1.4\n${" ".repeat(20000)}\n%%EOF\n`);
+      passed = true;
+      return "passed";
+    },
+    runJob: async (job, _i, ctx) => {
+      const doi = job.dois[0];
+      if (ctx.institutionalBlock) return [{ doi, ...ctx.institutionalBlock }];
+      asked.push(doi);
+      return [passed ? { doi, status: "downloaded", route: "web_access" }
+        : { doi, status: "sciencedirect_robot_check", url: "https://www.sciencedirect.com/x", waitingTab: "t1" }];
+    },
+  });
+  assert.deepEqual(res.results.map((r) => r.status), ["downloaded", "downloaded"]);
+  assert.deepEqual(asked, ["10.1016/a", "10.1016/b"]);
+});

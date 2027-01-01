@@ -276,6 +276,19 @@ export function scienceDirectCandidates(decodedUrl = "", transform = (u) => u) {
   return pii ? [transform(`https://www.sciencedirect.com/science/article/pii/${pii.toUpperCase()}/pdfft`)] : [];
 }
 
+/** Browser expression: [articleId, doi] pairs in the page data of Sage's site for China, whose PDF button has no link. */
+export const sageChinaIdsExpr = () => `(()=>{
+  if(!/(^|\\.)sage\\.cnpereading\\.com$/.test(location.hostname))return '[]';
+  const re=/articleId\\\\*":\\\\*"([0-9A-F]{32})\\\\*",\\\\*"doi\\\\*":\\\\*"(10\\.[^"\\\\]+)/gi;
+  return JSON.stringify([...document.documentElement.outerHTML.matchAll(re)].slice(0,80).map(m=>[m[1],m[2]]));
+})()`;
+
+/** The address that site's own PDF button asks, for exactly this DOI (the page also lists recommended papers). */
+export function sageChinaCandidates(doi = "", ids = []) {
+  const id = ids.find((x) => String(x?.[1]).toLowerCase() === String(doi).toLowerCase())?.[0];
+  return id ? [`https://sage.cnpereading.com/website/journal/download?articleId=${id}`] : [];
+}
+
 /**
  * Generate Wiley pdfdirect candidate after decoding WebVPN URLs (fixes G16).
  */

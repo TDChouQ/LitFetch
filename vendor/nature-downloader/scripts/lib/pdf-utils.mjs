@@ -11,7 +11,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { evalJs, newTab, waitForComplete, closeTab, sleep, proxyHeaders } from "./cdp-utils.mjs";
+import { evalJs, newTab, navigate, proxyGet, proxyPostUrl, waitForComplete, closeTab, sleep, proxyHeaders } from "./cdp-utils.mjs";
 import { STATUS, classifyWall, wallSignalsExpr, createReloadLoopTracker } from "./status-codes.mjs";
 import { classifyFullTextContent } from "./provider-utils.mjs";
 
@@ -198,12 +198,31 @@ const VERIFICATION_WAIT_STATUSES = new Set([
   STATUS.SCIENCEDIRECT_ROBOT_CHECK,
 ]);
 
-async function withTopLevelRetry(proxy, url, first, attempt) {
+// LitFetch patch: the proxy saves the PDF while the tab loads it (the viewer page lets no script read it).
+async function keptPdf(proxy, tab) {
+  for (let i = 0; i < 90; i++) {
+    const kept = await proxyGet(proxy, "/keep-pdf", { target: tab }, 10000).catch(() => null);
+    if (!kept?.saving) return kept?.saved ? { ok: true, file: kept.file, bytes: kept.bytes, viaTopLevel: true } : null;
+    await sleep(1000);
+  }
+  return null;
+}
+
+async function withTopLevelRetry(proxy, url, first, attempt, keepAs = "") {
   if (first.ok) return first;
   let tab = "";
   let keepTab = false;
   try {
-    tab = (await newTab(proxy, url)).targetId;
+    if (keepAs) {
+      tab = (await newTab(proxy, "about:blank")).targetId;
+      await proxyPostUrl(proxy, "/keep-pdf", keepAs, { target: tab }, 15000).catch(() => {});
+      const failed = await navigate(proxy, tab, url).then(() => null, (e) => e);
+      const kept = await keptPdf(proxy, tab);
+      if (kept) return kept;
+      if (failed) throw failed;
+    } else {
+      tab = (await newTab(proxy, url)).targetId;
+    }
     await waitForComplete(proxy, tab).catch(() => {});
     await sleep(2500);
     // Give a self-clearing interstitial ("Just a moment...") up to 30 s; never interact.
@@ -241,6 +260,8 @@ async function withTopLevelRetry(proxy, url, first, attempt) {
         ...(isVerification ? { waitingTab: tab, handed_off: true } : { handed_off: false }),
       };
     }
+    const late = keepAs && (await keptPdf(proxy, tab)); // it came after a check that cleared by itself
+    if (late) return late;
     const second = await attempt(tab, here);
     if (second.ok) return { ...second, viaTopLevel: true };
     return {
@@ -261,7 +282,7 @@ async function withTopLevelRetry(proxy, url, first, attempt) {
 
 export async function fetchToFile(proxy, target, url, outPath, opts = {}) {
   const first = await fetchToFileOnce(proxy, target, url, outPath, opts);
-  return withTopLevelRetry(proxy, url, first, (tab, here) => fetchToFileOnce(proxy, tab, here, outPath, opts));
+  return withTopLevelRetry(proxy, url, first, (tab, here) => fetchToFileOnce(proxy, tab, here, outPath, opts), path.resolve(outPath));
 }
 
 async function fetchToFileOnce(proxy, target, url, outPath, { onProgress, maxBytes } = {}) {
