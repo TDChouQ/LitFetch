@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { acquireDownloadLock, defaultSettings, doiForPii, downloadLiterature, listDownloads, parseItemEntry } from "../lib/core.mjs";
+import { PUBLISHER_BURST, acquireDownloadLock, publisherRestMs, defaultSettings, doiForPii, downloadLiterature, listDownloads, parseItemEntry } from "../lib/core.mjs";
 import { waitForUserCheck } from "../lib/direct-publishers.mjs";
 import { withFileLock, writeJsonFile } from "../lib/files.mjs";
 import { enqueueRetry, readBackgroundDone, readRetryQueue, runRetryWorker, wakeRetries } from "../lib/retry.mjs";
@@ -184,4 +184,30 @@ test("the PDF saved by the tab the user has cleared is taken as it is, the held-
   });
   assert.deepEqual(res.results.map((r) => r.status), ["downloaded", "downloaded"]);
   assert.deepEqual(asked, ["10.1016/a", "10.1016/b"]);
+});
+
+test("ScienceDirect gets a rest after a burst: other publishers go first, then the batch waits", async () => {
+  const { max, windowMs } = PUBLISHER_BURST["10.1016"];
+  const opts = options("burst");
+  let now = Date.now();
+  let slept = 0;
+  const asked = [];
+  const sd = Array.from({ length: max + 2 }, (_, i) => `10.1016/p${i}`);
+  const run = (items, extra = {}) => downloadLiterature(items, {
+    ...opts, nowImpl: () => now, sleepImpl: async (ms) => { now += ms; slept += ms; }, ...extra,
+    runJob: async (job) => { asked.push(job.dois[0]); now += 1000; return [{ doi: job.dois[0], status: "downloaded", route: "web_access" }]; },
+  });
+  const res = await run([...sd, "10.1021/x"]);
+  assert.deepEqual(asked, [...sd.slice(0, max), "10.1021/x", ...sd.slice(max)]);
+  assert.equal(res.results.every((r) => r.status === "downloaded"), true);
+  assert.ok(slept > windowMs - 60_000 && slept < windowMs + 60_000, String(slept));
+
+  // the count is shared with the next batches, and a background try does not sit waiting
+  await run(sd.slice(0, max - 2).map((d) => `${d}-b`));
+  assert.ok(publisherRestMs(opts.runtimeDir, "10.1016", now) > 0);
+  assert.equal(publisherRestMs(opts.runtimeDir, "10.1021", now), 0);
+  const before = slept;
+  const bg = await run(["10.1016/late"], { background: true });
+  assert.equal(bg.results[0].status, "rate_limited_local");
+  assert.equal(slept, before);
 });
