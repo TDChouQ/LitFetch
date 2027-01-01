@@ -126,7 +126,7 @@ test("after one paper needs a check, later papers of the same publisher are held
   assert.equal(blocks["10.1016/b"].held_back, true);
   assert.equal(blocks["10.1021/c"], null);
   assert.equal(res.results[1].status, "sciencedirect_robot_check");
-  assert.match(res.results[1].reason, /先跳过/);
+  assert.match(res.results[1].reason, /先放着/);
   assert.equal(res.results[2].status, "downloaded");
   assert.equal(toasts.length, 1);
   assert.equal(readUsageEvents(runtimeDir).length, 2);

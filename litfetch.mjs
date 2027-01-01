@@ -8,6 +8,7 @@ import {
   isSuccessStatus,
   openPublisherLogin,
   runEmailCommand,
+  resumeUnfinished,
   runBackgroundRetries,
   runKeysCommand,
   runSchoolCommand,
@@ -33,6 +34,7 @@ function printHelp() {
       --open-access                                仅尝试合法开放获取路线
       --unpaywall-email <email>                    本次临时指定 Unpaywall 联系邮箱
       --debug                                      输出调试信息
+  litfetch resume                                  把没下完的（等验证、等登录、到上限的）接着下完
   litfetch keys set <elsevier|springer_nature|ieee> [选项]  使用隐藏输入配置出版商 API Key
   litfetch keys show                               查看已配置的 API Key（打码显示）
   litfetch email <address>                         设置 Unpaywall 联系邮箱
@@ -179,17 +181,18 @@ function printDownloadSummary(res) {
     if (res.include_si || r.si_requested || r.si) {
       console.log(`      ${formatSiLine(r)}`);
     }
-    if (!isSuccessStatus(r.status) && (r.err || r.reason)) {
+    if ((!isSuccessStatus(r.status) || r.status === "open_access_downloaded") && (r.err || r.reason)) {
       console.log(`      详情：${r.err || r.reason}`);
     }
   }
   console.log(`清单文件：${res.manifest}`);
   if (res.index) console.log(`累计索引：${res.index}`);
-  for (const a of res.auto_retry || []) console.log(`稍后自动重试：${a.item}：${a.message}`);
+  for (const w of res.warnings || []) console.log(`注意：${w}`);
+  for (const a of res.auto_retry || []) console.log(`没下完的：${a.item}：${a.message}`);
   if (res.user_actions && res.user_actions.length) {
     console.log("");
     console.log("============================================================");
-    console.log(`  还有 ${res.user_actions.length} 篇需要你操作后再重新运行：`);
+    console.log(`  还有 ${res.user_actions.length} 篇需要你操作：`);
     for (const a of res.user_actions) {
       console.log(`  - ${a.doi || a.title}：${a.message}`);
     }
@@ -216,10 +219,14 @@ function printStatus(st) {
     );
   }
   if (st.auto_retry?.length) {
-    console.log("自动重试（验证页卡住的，不用操作）：");
+    console.log("还没下完的（等验证的，完成验证后运行 litfetch resume；其余会自动接着下）：");
     for (const a of st.auto_retry) {
-      console.log(`  - ${a.item}：${a.state === "gave_up" ? `试了 ${a.attempts} 次没下到，已停止` : `已试 ${a.attempts} 次，下次约 ${a.next_at}`}`);
+      console.log(`  - ${a.item}：${a.state === "gave_up" ? `试了 ${a.attempts} 次没下到，已停止` : a.state === "needs_user" ? "等你完成验证" : `已试 ${a.attempts} 次，下次约 ${a.next_at}`}`);
     }
+  }
+  if (st.finished_in_background?.length) {
+    console.log("这两天后台下到的：");
+    for (const a of st.finished_in_background) console.log(`  - ${a.item}（${a.at}，存在 ${a.out_dir}）`);
   }
   console.log("配置概况：");
   console.log(`  学校 / 模式：${st.config.school || "未设置"} / ${st.config.access_mode}`);
@@ -263,6 +270,13 @@ async function main() {
 
   if (cmd === "retry-worker") {
     await runBackgroundRetries();
+    return;
+  }
+
+  if (cmd === "resume") {
+    const res = await resumeUnfinished({ onLog: (msg) => console.error(msg) });
+    if (!res.summary.total) console.log("没有等着接着下的文献。");
+    else printDownloadSummary({ ...res, manifest: res.manifests.join("；") });
     return;
   }
 

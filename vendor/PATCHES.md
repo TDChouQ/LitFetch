@@ -138,3 +138,14 @@ foreach ($f in $files) {
 ## RSC 默认直连（0.4.0）
 - `scripts/batch_download.mjs`：环境变量 `LITFETCH_PUBLISHER_SIGNIN=1` 时，下载失败且页面顶部没有显示学校名，就报“需要在出版商网站登录”，不再报“没找到 PDF”。
 - `scripts/lib/status-codes.mjs`：新增 `institutionShownExpr`；需要登录时，非正式版也只接受作者接受稿。
+
+## 直连出版社与少漏文献（0.5.0）
+- 新增 `scripts/lib/publisher-direct.mjs`：Nature、Springer 的文章在学校网络里可以直接取 PDF，不开浏览器；跳转时保留网站自己给的 cookie，并读页面上写明的“有无权限、哪所学校”。明确没订阅时直接报 `library_no_permission`。
+- 新增 `scripts/lib/doi.mjs`：把 `normalizeDoi` 单独放出来，避免循环引用。
+- `scripts/lib/metadata.mjs`：接受没写文件类型的 PDF 链接（MDPI）；开放许可只认正式版且已经生效的；题名比较忽略上下标、破折号和引号的写法差别；没有完全相同的题名时给出最接近的 3 篇。
+- `scripts/lib/open-access.mjs`、`open-access-provider.mjs`：OpenAlex 里出版社自己的免费正式版也收；PMC 只认 DOI 完全一致的记录，避免下错文章；下载正文超时也算这个来源失败，接着试下一个。
+- `scripts/batch_download.mjs`：OA 之后先试直连；交给用户的验证页带上标签页编号；没找到 PDF 时写明试过哪些来源；ScienceDirect 页面上没有 PDF 按钮时，用文章号拼出官方 PDF 地址再试。
+- `scripts/lib/pdf-utils.mjs`：拿到的不是 PDF 时，记录页面标题和文件类型。
+- `scripts/lib/status-codes.mjs`：导出 `isCheckTitle`，判断验证页标题的规则只留一份。
+- `scripts/lib/litfetch-patches.mjs`：Wiley 的 PDF 向文章所在的那个域名要（《Advanced》系列期刊在 `advanced.onlinelibrary.wiley.com`，向主站要只会得到网页）。
+- `scripts/lib/status-codes.mjs`、`scripts/batch_download.mjs`：PDF 没取到或被限速时，不再拿预印本顶替，因为一旦存了文件就不会再重试；用了免费版本时写明正式版为什么没拿到。

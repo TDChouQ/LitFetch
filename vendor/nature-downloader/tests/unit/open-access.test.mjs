@@ -92,7 +92,7 @@ describe("open access helpers", () => {
     assert.match(urls[0], /prefix=PMC123\.$/);
   });
 
-  test("keeps only open repository PDFs from OpenAlex", () => {
+  test("keeps open publisher and repository PDFs from OpenAlex", () => {
     const repo = { type: "repository" };
     const found = parseOpenAlexRecord({ locations: [
       { is_oa: true, pdf_url: "https://pubs.example.org/a.pdf", source: { type: "journal" }, version: "publishedVersion" },
@@ -103,7 +103,10 @@ describe("open access helpers", () => {
       { is_oa: true, pdf_url: "https://repo.example/1/paper.pdf", source: repo, version: "acceptedVersion" },
       { is_oa: true, pdf_url: "https://repo.example/1/paper.pdf", source: repo, version: "acceptedVersion" },
     ] });
-    assert.deepEqual(found.map((c) => [c.url, c.version]), [["https://repo.example/1/paper.pdf", "acceptedVersion"]]);
+    assert.deepEqual(found.map((c) => [c.url, c.source, c.version]), [
+      ["https://pubs.example.org/a.pdf", "publisher_oa", "publishedVersion"],
+      ["https://repo.example/1/paper.pdf", "repository", "acceptedVersion"],
+    ]);
     assert.deepEqual(parseOpenAlexRecord(null), []);
   });
 });

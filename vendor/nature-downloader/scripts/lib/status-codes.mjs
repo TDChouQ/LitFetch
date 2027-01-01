@@ -112,6 +112,12 @@ export const CHALLENGE_DOM_SELECTORS = Object.freeze([
   "#verify-bar",
 ]);
 
+/** Does this tab title belong to a verification page? */
+export function isCheckTitle(title = "") {
+  const t = String(title).trim();
+  return VERIFICATION_TITLE_RE.test(t) || SLIDER_TITLE_RE.test(t);
+}
+
 /**
  * Return a read-only JS expression for CDP /eval that collects page URL, title,
  * and wall-classification DOM signals without interacting with the page.
@@ -305,7 +311,8 @@ export function isStuckWall(result) {
 
 /** Which non-published open copies may stand in for the paper after the institutional route gave `result`. */
 export function usableDeferredOa(candidates = [], result = {}) {
-  const mayWorkLater = isStuckWall(result) || result?.status === STATUS.CARSI_WAITING_USER;
+  const mayWorkLater = isStuckWall(result)
+    || [STATUS.CARSI_WAITING_USER, STATUS.RATE_LIMITED, STATUS.RATE_LIMITED_LOCAL, STATUS.PDF_FETCH_FAILED].includes(result?.status);
   return mayWorkLater ? candidates.filter((c) => c.version === "acceptedVersion") : candidates;
 }
 

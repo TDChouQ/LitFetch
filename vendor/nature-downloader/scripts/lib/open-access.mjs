@@ -116,22 +116,23 @@ export async function findPmcCandidates(pmcid, { fetchImpl = fetch } = {}) {
 
 const SUPPLEMENT_PDF_RE = /(?:[-_]s\d{3}|suppl?[^/]*|supporting[^/]*|[-_]esi\d*|mmc\d+)\.pdf(?:$|[?#])/i;
 
-/** Copies in university and subject repositories. The publisher's own copy and PMC have their own routes. */
+/** Free copies known to OpenAlex: the publisher's own published version, and repository copies. PMC has its own route. */
 export function parseOpenAlexRecord(record = {}) {
   const seen = new Set();
   const out = [];
   for (const location of record?.locations || []) {
     const url = location?.pdf_url || "";
     if (!location?.is_oa || !/^https?:\/\//i.test(url) || seen.has(url)) continue;
-    if (location.source?.type !== "repository" || SUPPLEMENT_PDF_RE.test(url)) continue;
+    const publisher = location.source?.type === "journal" && location.version === "publishedVersion";
+    if ((!publisher && location.source?.type !== "repository") || SUPPLEMENT_PDF_RE.test(url)) continue;
     if (/(^|\.)ncbi\.nlm\.nih\.gov$/i.test(new URL(url).hostname)) continue;
     seen.add(url);
     out.push({
-      source: "repository",
+      source: publisher ? "publisher_oa" : "repository",
       resolver: "openalex",
       url,
       format: "pdf",
-      hostType: "repository",
+      hostType: publisher ? "publisher" : "repository",
       version: location.version || "",
       license: location.license || "",
     });

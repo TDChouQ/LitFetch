@@ -160,6 +160,7 @@ test("S4: usage sliding window enforces hourly/daily institutional limits and ex
         if (doi === "10.1000/api1") {
           return [{ doi, status: "downloaded", route: "elsevier", accessMode: "publisher_api", file: "api1.pdf" }];
         }
+        if (ctx.institutionalBlock) return [{ doi, ...ctx.institutionalBlock }]; // free copies only, none found
         // First pass: trigger browser startup
         if (calls.filter((c) => c.doi === doi).length === 1) {
           return [{ doi, status: "failed_after_retry", err: "CDP proxy not reachable at http://127.0.0.1:3466" }];
@@ -385,7 +386,7 @@ test("G3 & G4: SI fetch failure preserves main PDF, SI verification joins user_a
   const { runtimeDir, outDir } = makeSandbox("si-iso");
   const seenCalls = [];
 
-  const res = await downloadLiterature(["10.1000/oa-with-si", "10.1000/si-verify"], {
+  const res = await downloadLiterature(["10.1000/oa-with-si", "10.1001/si-verify"], {
     settings: { ...defaultSettings(), access_mode: "webvpn", download_dir: outDir, desktop_notify: false },
     runtimeDir,
     outDir,
@@ -440,7 +441,7 @@ test("G3 & G4: SI fetch failure preserves main PDF, SI verification joins user_a
   // Pass 2 ran ONLY siOnly for oa-with-si, upgrading status to downloaded_with_si while preserving file
   assert.deepEqual(seenCalls, [
     { doi: "10.1000/oa-with-si", siOnly: false },
-    { doi: "10.1000/si-verify", siOnly: false },
+    { doi: "10.1001/si-verify", siOnly: false },
     { doi: "10.1000/oa-with-si", siOnly: true },
   ]);
   assert.equal(res.results[0].status, "downloaded_with_si");
@@ -452,7 +453,7 @@ test("G3 & G4: SI fetch failure preserves main PDF, SI verification joins user_a
   assert.equal(res.results[1].file, "main.pdf");
   assert.equal(res.user_actions.length, 1);
   assert.equal(res.user_actions[0].stage, "si");
-  assert.equal(res.user_actions[0].doi, "10.1000/si-verify");
+  assert.equal(res.user_actions[0].doi, "10.1001/si-verify");
 
   // #11 isValidSiFileBytes rejects BOM HTML, XML error, JSON error, and tiny files
   assert.equal(isValidSiFileBytes(Buffer.from("\uFEFF<html><body>error</body></html>")).ok, false);
@@ -580,12 +581,13 @@ test("G11 & Item 8: WebVPN pre-check aborts remaining institutional items once, 
     },
     probeWebVpnImpl: async () => ({ logged_in: false }),
     gcProxyImpl: async () => null,
-    runJob: async (job) => {
+    runJob: async (job, _idx, ctx) => {
+      if (ctx.institutionalBlock) return [{ doi: job.dois[0], ...ctx.institutionalBlock }]; // free copies only, none found
       if (browserStartedFlag) pass2Calls++;
       return [{ doi: job.dois[0], status: "failed_after_retry", err: "CDP proxy not reachable" }];
     },
   });
-  assert.equal(pass2Calls, 0);
+  assert.equal(pass2Calls, 0, "no paper may go to the school route once logged out");
   assert.deepEqual(resA.results.map((r) => r.status), [
     "carsi_waiting_user",
     "carsi_waiting_user",

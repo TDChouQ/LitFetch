@@ -116,7 +116,7 @@ export async function fetchToBuffer(
     if (!isPdfHead(headBytes)) {
       // Clean up the window var before returning.
       await evalJs(proxy, target, `delete window['${varName}']`).catch(() => {});
-      return { ok: false, err: "not a PDF (head mismatch)", head: meta.head, varName };
+      return { ok: false, err: "not a PDF (head mismatch)", gotType: meta.contentType || "", head: meta.head, varName };
     }
   }
   return {
@@ -246,7 +246,7 @@ async function withTopLevelRetry(proxy, url, first, attempt) {
     return {
       ok: false,
       httpStatus: second.httpStatus || first.httpStatus || 0,
-      err: `${first.err || "fetch failed"}; top-level retry: ${second.err || "failed"}`,
+      err: `${first.err || "fetch failed"}; top-level retry: ${second.err || "failed"}${page.title ? ` (页面标题：${String(page.title).slice(0, 60)})` : ""}`,
     };
   } catch (e) {
     return {

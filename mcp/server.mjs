@@ -12,6 +12,7 @@ import {
   listDownloads,
   openLoginPage,
   openPublisherLogin,
+  resumeUnfinished,
   startRetryWorkerIfNeeded,
 } from "../lib/core.mjs";
 import { createJobs, DEFAULT_WAIT_SECONDS } from "../lib/jobs.mjs";
@@ -72,6 +73,11 @@ const TOOLS = [
     },
   },
   {
+    name: "literature_resume",
+    description: "把之前没下完的文献（等人机验证、等登录、到了用量上限的）接着下完，存到各自原来的文件夹。用户说验证或登录已经完成时调用它，不用重新列出 DOI。和 literature_download 一样，时间长会先返回 job_id。",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
     name: "literature_access_status",
     description: "检查 LitFetch 专用浏览器、CDP 代理运行状态、WebVPN 登录状态、本地机构用量以及打码后的配置概况。",
     inputSchema: {
@@ -93,7 +99,7 @@ const TOOLS = [
   },
   {
     name: "literature_list_downloads",
-    description: "读取输出目录的累计索引 index.json（按 DOI 去重），列出已下载文献的状态与文件路径（不返回 PDF 内容）。",
+    description: "读取输出目录的累计索引 index.json（按 DOI 去重），列出文献的状态与文件路径（不返回 PDF 内容）。默认只列最后 50 条和总数，可以用 items 查指定的几篇，用 status 只看下到的或没下到的。",
     inputSchema: {
       type: "object",
       properties: {
@@ -101,6 +107,9 @@ const TOOLS = [
           type: "string",
           description: "可选的输出目录（必须是绝对路径），默认使用 config/settings.json 中的 download_dir",
         },
+        items: { type: "array", items: { type: "string" }, description: "可选：只查这些 DOI 或题名" },
+        status: { type: "string", enum: ["downloaded", "missing"], description: "可选：只看下到的，或只看没下到的" },
+        limit: { type: "integer", minimum: 1, description: "最多列几条，默认 50" },
       },
       additionalProperties: false,
     },
@@ -108,6 +117,7 @@ const TOOLS = [
 ];
 
 // Active in-flight requests (for notifications/cancelled) and vendor child processes (for G14 cleanup).
+const LIST_LIMIT = 50;
 const activeRequests = new Map();
 const activeChildren = new Set();
 const jobs = createJobs();
@@ -123,6 +133,7 @@ function describeJob(job) {
           job_id: job.id,
           completed: p?.completed ?? 0,
           total: p?.total ?? null,
+          ...(p?.need_user?.length ? { need_user_now: p.need_user, tell_user: "现在就把 need_user_now 醒目地转告用户，不要等任务结束" } : {}),
           next: "还在下载。过一会儿用 literature_download_status 加这个 job_id 查询，不要重复提交下载。",
         }, null, 2),
       }],
@@ -147,7 +158,7 @@ function describeJob(job) {
     content.push({
       type: "text",
       text:
-        "以下文献不用用户操作，也不要重新提交，程序会在后台自动重试：\n" +
+        "以下文献还没下完，已经记下来了，不要重新提交：\n" +
         result.auto_retry.map((a) => `- ${a.item}：${a.message}`).join("\n"),
     });
   }
@@ -197,19 +208,24 @@ function assertAbsoluteOutDir(outDir) {
 }
 
 async function handleToolCall(name, args = {}, { signal, progressToken } = {}) {
-  if (name === "literature_download") {
-    if (!Array.isArray(args.items) || args.items.length === 0) {
+  if (name === "literature_download" || name === "literature_resume") {
+    const resume = name === "literature_resume";
+    if (!resume && (!Array.isArray(args.items) || args.items.length === 0)) {
       throw Object.assign(new Error("参数 items 必须是非空字符串数组"), { rpcCode: -32602 });
     }
     const outDir = assertAbsoluteOutDir(args.out_dir);
     const job = jobs.start(async (ctx) => {
       let currentChild = null;
       try {
-        return await downloadLiterature(args.items, {
+        const own = resume ? {} : {
           // G18: pass undefined when client did not specify include_si so settings.default_si applies.
           includeSi: typeof args.include_si === "boolean" ? args.include_si : undefined,
           force: Boolean(args.force),
           outDir,
+        };
+        const run = resume ? resumeUnfinished : (o) => downloadLiterature(args.items, o);
+        return await run({
+          ...own,
           signal: ctx.signal,
           onChild: (child) => {
             if (currentChild) activeChildren.delete(currentChild);
@@ -257,7 +273,9 @@ async function handleToolCall(name, args = {}, { signal, progressToken } = {}) {
 
   if (name === "literature_list_downloads") {
     const outDir = assertAbsoluteOutDir(args.out_dir);
-    const res = listDownloads({ outDir });
+    const full = listDownloads({ outDir, items: args.items || [], status: args.status || "", limit: Number(args.limit) > 0 ? Number(args.limit) : LIST_LIMIT });
+    const res = { ...full, results: full.results.map(({ doi, title, status, status_hint, file, reason, err }) =>
+      ({ doi, title, status, ...(file ? { file } : { status_hint, reason: reason || err }) })) };
     return {
       content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
       isError: false,

@@ -36,6 +36,7 @@ import {
 import { classifyWall, createReloadLoopTracker, STATUS, usableDeferredOa, institutionShownExpr, isSuccess, wallSignalsExpr } from "./lib/status-codes.mjs";
 import { fetchToFile, fetchAnyToFile, safeRenameSync } from "./lib/pdf-utils.mjs";
 import { transformEntryUrl } from "./lib/webvpn-entry.mjs";
+import { downloadFromPublisherDirect } from "./lib/publisher-direct.mjs";
 import {
   SI_DEFAULT_LIMIT,
   decodeIfWebVpn,
@@ -46,6 +47,7 @@ import {
   isValidSiFileBytes,
   rankMainPdfCandidates,
   ieeeCandidates,
+  scienceDirectCandidates,
   wileyCandidates,
   siExtension,
   purchaseOnlyText,
@@ -215,7 +217,7 @@ async function downloadDoi(proxy, doi, outDir, wantSi, debug, { cleanBundle = fa
         status: wall.status,
         url: info.url,
         reason: wall.reason,
-        handed_off: VERIFICATION_STATUSES.has(wall.status),
+        ...handOffInfo(wall.status, tab),
       };
     }
     // poll: publisher landings often JS-redirect (e.g. linkinghub -> sciencedirect)
@@ -240,7 +242,8 @@ async function downloadDoi(proxy, doi, outDir, wantSi, debug, { cleanBundle = fa
           }
         });
         const articleTitle=document.querySelector('meta[name=citation_title]')?.content||document.querySelector('meta[property="og:title"]')?.content||document.querySelector('h1')?.innerText||'';
-        return JSON.stringify({citationPdfUrl,links,title:document.title||'',articleTitle,url:location.href});
+        return JSON.stringify({citationPdfUrl,links,title:document.title||'',articleTitle,url:location.href,
+          isArticle:!!document.querySelector('meta[name=citation_title],meta[name=citation_doi]')});
       })()`
         );
         meta = JSON.parse(rawMeta || "{}");
@@ -258,7 +261,7 @@ async function downloadDoi(proxy, doi, outDir, wantSi, debug, { cleanBundle = fa
           status: w.status,
           url: meta.url,
           reason: w.reason,
-          handed_off: VERIFICATION_STATUSES.has(w.status),
+          ...handOffInfo(w.status, tab),
         };
       }
       if (meta.citationPdfUrl || (meta.links && meta.links.length)) break;
@@ -277,7 +280,8 @@ async function downloadDoi(proxy, doi, outDir, wantSi, debug, { cleanBundle = fa
         ...ieeeCandidates(decodedLanding, transformEntryUrl),
         ...wileyCandidates(doi, decodedLanding, transformEntryUrl),
       ];
-      meta.cand = [...new Set([...publisherExtras, ...ranked])].slice(0, 3);
+      const found = [...publisherExtras, ...ranked];
+      meta.cand = [...new Set(found.length ? found : scienceDirectCandidates(decodedLanding, transformEntryUrl))].slice(0, 3);
     }
     // LitFetch patch: on publishers opened without WebVPN, no school name in the page header means the
     // user is not signed in there. Only used to explain a failure; open papers download either way.
@@ -292,7 +296,15 @@ async function downloadDoi(proxy, doi, outDir, wantSi, debug, { cleanBundle = fa
           `[debug][doi] ${doi} no PDF candidates. url=${meta.url||'?'} title=${meta.title||'?'}\n`
         );
       }
-      return signedOut ? needsSignIn() : { doi, status: STATUS.NO_AUTHORIZED_PDF_FOUND, url: meta.url };
+      if (signedOut) return needsSignIn();
+      return {
+        doi,
+        status: STATUS.NO_AUTHORIZED_PDF_FOUND,
+        url: meta.url,
+        reason: meta.isArticle
+          ? "文章页上没有 PDF 链接，学校可能没有这篇的权限"
+          : `打开的不是文章页（页面标题：${String(meta.title || "空").slice(0, 80)}）`,
+      };
     }
 
     if (cleanBundle && bundleTitle && (!meta.articleTitle || !exactArticleTitleMatch(bundleTitle, meta.articleTitle))) {
@@ -455,6 +467,12 @@ const VERIFICATION_STATUSES = new Set([
   STATUS.SCIENCEDIRECT_ROBOT_CHECK,
 ]);
 
+/** Tell core which tab shows the check, so that it can see when the user is through. */
+function handOffInfo(status, tab) {
+  const handed = VERIFICATION_STATUSES.has(status);
+  return { handed_off: handed, ...(handed && process.env.LITFETCH_BACKGROUND !== "1" ? { waitingTab: tab } : {}) };
+}
+
 // Tabs stuck on a challenge page (self-reloading, or "verified" but never moving on): nothing to hand over, so they get closed.
 const deadEndTabs = new Set();
 
@@ -520,7 +538,7 @@ async function downloadSi(proxy, tab, landingUrl, doi, outDir) {
       files: [],
       url: siInfo.url || "",
       reason: siWall.reason,
-      handed_off: VERIFICATION_STATUSES.has(siWall.status),
+      ...handOffInfo(siWall.status, tab),
     };
   }
   await sleep(2500);
@@ -637,7 +655,7 @@ async function downloadSiForDoi(proxy, doi, outDir) {
         files: [],
         url: info.url || "",
         reason: wall.reason,
-        handed_off: VERIFICATION_STATUSES.has(wall.status),
+        ...handOffInfo(wall.status, tab),
       };
     }
     try {
@@ -736,6 +754,15 @@ function attemptSummary(result, provider) {
     provider,
     status: result.status,
     ...(result.httpStatus ? { http_status: result.httpStatus } : {}),
+  };
+}
+
+// Keep why each free copy failed: without it a wrong "not open access" cannot be traced later.
+function oaAttemptSummary(oa) {
+  return {
+    status: oa.status,
+    assessment: oa.oaAssessment || "unknown",
+    ...(oa.oaAttempts?.length ? { tried: oa.oaAttempts.slice(0, 6) } : {}),
   };
 }
 
@@ -841,6 +868,7 @@ async function routeDoiDownload(doi, args, context) {
     });
     if (fallback.downloaded && isSuccess(fallback.downloaded.status)) {
       const oaDoc = fallback.downloaded;
+      oaDoc.reason = `没拿到正式版（${instResult?.status || "unknown"}${instResult?.reason || instResult?.err ? `：${instResult.reason || instResult.err}` : ""}），先用了免费版本`;
       await attachSupportingInformation(oaDoc, doi, args, context);
       return decorateResult(oaDoc, article, {
         provider: "open_access",
@@ -868,6 +896,21 @@ async function routeDoiDownload(doi, args, context) {
     return decorateResult(cnkiRes, article, { provider: "cnki", reason: "chinese_doi_fallback_cnki" }, args.si);
   };
 
+  // LitFetch patch: ask the publisher's site directly before going through WebVPN. This is subscription
+  // use on the school's network, so it respects the local quota (and counts towards it, see core.mjs).
+  if (!args.route && !isOaOnlyMode && block?.status !== STATUS.RATE_LIMITED_LOCAL) {
+    const direct = await downloadFromPublisherDirect(article, {
+      outDir: args.out,
+      schoolNames: String(process.env.LITFETCH_SCHOOL_NAMES || "").split("|").filter(Boolean),
+      onSchoolNetwork: process.env.LITFETCH_SCHOOL_NETWORK === "1",
+    });
+    if (direct) {
+      if (isSuccess(direct.status)) await attachSupportingInformation(direct, doi, args, context);
+      const fallback = isSuccess(direct.status) ? null : await tryDeferredOaFallback(direct);
+      return fallback || decorateResult(direct, article, { provider: "publisher_site", reason: "asked_publisher_directly" }, args.si);
+    }
+  }
+
   const route = chooseRoute({
     ...doiRoutingArticle,
     isOa: false,
@@ -891,7 +934,7 @@ async function routeDoiDownload(doi, args, context) {
       ...result,
       provider: "web_access",
       accessMode: "institution_browser",
-      ...(oaResult ? { oa_attempt: { status: oaResult.status, assessment: oaResult.oaAssessment || "unknown" } } : {}),
+      ...(oaResult ? { oa_attempt: oaAttemptSummary(oaResult) } : {}),
     }, article, route, args.si);
   }
 
@@ -908,7 +951,7 @@ async function routeDoiDownload(doi, args, context) {
     return decorateResult(apiResult, article, route, args.si);
   }
   const oaAttempt = oaResult
-    ? { status: oaResult.status, assessment: oaResult.oaAssessment || "unknown" }
+    ? oaAttemptSummary(oaResult)
     : null;
   // LitFetch patch: with no (or an invalid) publisher API key, treat the API attempt as
   // failed and allow the institutional Web Access fallback, instead of stopping.
@@ -1109,7 +1152,8 @@ async function main() {
         return;
       }
     }
-    const metadata = await findCrossrefByTitle(args.title, { mailto: contactEmail }).catch(() => null);
+    let candidates = [];
+    const metadata = await findCrossrefByTitle(args.title, { mailto: contactEmail, onCandidates: (list) => { candidates = list; } }).catch(() => null);
     if (metadata?.doi) {
       dois = [metadata.doi];
       context.singleDoi = true;
@@ -1119,7 +1163,7 @@ async function main() {
       if (arxiv) {
         results.push(arxiv);
       } else {
-        results.push({ title: args.title, status: args.openAccess ? STATUS.OA_NOT_FOUND : STATUS.METADATA_AMBIGUOUS, err: "no exact Crossref or arXiv title match", si_requested: args.si });
+        results.push({ title: args.title, status: args.openAccess ? STATUS.OA_NOT_FOUND : STATUS.METADATA_AMBIGUOUS, err: "no exact Crossref or arXiv title match", candidates, si_requested: args.si });
       }
       outputAndManifest(args, results, t0);
       return;

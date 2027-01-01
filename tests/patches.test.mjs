@@ -119,6 +119,10 @@ test("G16: ieeeCandidates and wileyCandidates decode WebVPN-encoded landing URLs
     "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1002/aenm.202300001?download=true",
   ]);
 
+  assert.deepEqual(wileyCandidates("10.1002/adma.1", encode("https://advanced.onlinelibrary.wiley.com/doi/10.1002/adma.1")), [
+    "https://advanced.onlinelibrary.wiley.com/doi/pdfdirect/10.1002/adma.1?download=true",
+  ]);
+
   // Non-matching publisher returns empty array
   assert.deepEqual(wileyCandidates("10.1021/cm504257m", encode("https://pubs.acs.org/doi/10.1021/cm504257m")), []);
   assert.deepEqual(ieeeCandidates(encode("https://pubs.acs.org/doi/10.1021/cm504257m")), []);

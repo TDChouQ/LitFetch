@@ -7,6 +7,7 @@ import {
   rankOaCandidates,
 } from "./open-access.mjs";
 import { STATUS } from "./status-codes.mjs";
+import { normalizeDoi } from "./doi.mjs";
 
 // A Crossref licence URL is only evidence of open access when it is an open licence. Paywalled
 // articles routinely carry publisher text-and-data-mining or user licences (for example
@@ -29,14 +30,14 @@ export async function tryOaCandidates(article, candidates, { outDir, fetchImpl =
   const allowedFormats = pdfOnly ? ["pdf"] : null;
   for (const candidate of rankOaCandidates(candidates)) {
     const url = httpsForFtp(candidate.url);
-    let response;
+    let saved;
     try {
-      response = await fetchImpl(url, { headers: { Accept: "application/pdf, text/html, application/xml" }, signal: AbortSignal.timeout(60000) });
+      const response = await fetchImpl(url, { headers: { Accept: "application/pdf, text/html, application/xml" }, signal: AbortSignal.timeout(120000) });
+      saved = await saveFullTextResponse(response, { outDir, title: article.title, doi: article.doi, source: url, allowedFormats });
     } catch (error) {
       attempts.push({ source: candidate.source, url, status: "request_failed", reason: String(error?.message || error).slice(0, 120) });
       continue;
     }
-    const saved = await saveFullTextResponse(response, { outDir, title: article.title, doi: article.doi, source: url, allowedFormats });
     if (!saved.ok) {
       attempts.push({ source: candidate.source, url, status: "invalid_or_unavailable", http_status: saved.httpStatus, reason: saved.reason || "invalid content" });
       continue;
@@ -60,11 +61,12 @@ export async function tryOaCandidates(article, candidates, { outDir, fetchImpl =
 async function findPmcidByDoi(doi, fetchImpl) {
   if (!doi) return { pmcid: "", checked: false };
   const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
-  url.searchParams.set("query", `DOI:${doi}`);
+  url.searchParams.set("query", `DOI:"${doi}"`);
   url.searchParams.set("format", "json");
   const response = await fetchImpl(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(30000) });
   if (!response.ok) return { pmcid: "", checked: false, error: `Europe PMC HTTP ${response.status}` };
-  const record = (await response.json())?.resultList?.result?.[0];
+  // LitFetch patch: take only the record of this very DOI; the first hit can be another paper.
+  const record = ((await response.json())?.resultList?.result || []).find((r) => normalizeDoi(r?.doi) === normalizeDoi(doi));
   return { pmcid: record?.pmcid || "", checked: true };
 }
 
@@ -102,7 +104,7 @@ export async function downloadOpenAccessArticle(article, {
   const publisher = article.publisherPdfUrl && isOpenLicense(article.license)
     ? [{ source: "publisher_oa", url: article.publisherPdfUrl, format: "pdf", version: "publishedVersion", license: article.license }]
     : [];
-  const known = new Set(unpaywall.map((c) => c.url));
+  const known = new Set([...unpaywall, ...publisher].map((c) => c.url));
   const openAlex = (await findOpenAlexCandidates(article.doi, { fetchImpl }).catch(() => [])).filter((c) => !known.has(c.url));
   const combined = [...unpaywall, ...publisher, ...openAlex];
   let deferredOaCandidates = [];
@@ -114,7 +116,8 @@ export async function downloadOpenAccessArticle(article, {
   const attempt = await tryOaCandidates(article, immediateCandidates, { outDir, fetchImpl, pdfOnly });
   allAttempts.push(...attempt.attempts);
   if (attempt.downloaded) return attempt.downloaded;
-  const confirmedOa = Boolean(pmcid || unpaywallRecord?.is_oa || isOpenLicense(article.license));
+  const confirmedOa = Boolean(pmcid || unpaywallRecord?.is_oa || isOpenLicense(article.license)
+    || openAlex.some((c) => c.source === "publisher_oa"));
   const confirmedClosed = Boolean(unpaywallChecked && unpaywallRecord?.is_oa === false);
   return {
     status: STATUS.OA_NOT_FOUND,

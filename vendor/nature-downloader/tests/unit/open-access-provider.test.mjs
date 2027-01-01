@@ -91,4 +91,19 @@ describe("OA provider waterfall", () => {
     });
     assert.equal(result.oaAssessment, "confirmed_oa");
   });
+
+  test("never takes the PMC copy of another paper that the search returned", async () => {
+    const calls = [];
+    const result = await downloadOpenAccessArticle({ doi: "10.1234/mine", title: "Mine" }, {
+      outDir: fs.mkdtempSync(path.join(os.tmpdir(), "oa-")),
+      fetchImpl: async (url) => {
+        calls.push(String(url));
+        return String(url).includes("europepmc")
+          ? Response.json({ resultList: { result: [{ doi: "10.1234/other", pmcid: "PMC9" }] } })
+          : Response.json({});
+      },
+    });
+    assert.equal(result.status, "oa_not_found");
+    assert.equal(calls.some((url) => url.includes("PMC9")), false);
+  });
 });

@@ -270,6 +270,12 @@ export function ieeeCandidates(decodedUrl = "", transform = (u) => u) {
   ];
 }
 
+/** ScienceDirect article pages that never show a PDF button: the address it would lead to. */
+export function scienceDirectCandidates(decodedUrl = "", transform = (u) => u) {
+  const pii = /sciencedirect\.com\/science\/article\/pii\/(S[0-9X]{16})/i.exec(decodeIfWebVpn(decodedUrl))?.[1];
+  return pii ? [transform(`https://www.sciencedirect.com/science/article/pii/${pii.toUpperCase()}/pdfft`)] : [];
+}
+
 /**
  * Generate Wiley pdfdirect candidate after decoding WebVPN URLs (fixes G16).
  */
@@ -277,8 +283,10 @@ export function wileyCandidates(doi = "", decodedUrl = "", transform = (u) => u)
   const cleanDoi = String(doi || "").trim();
   if (!cleanDoi) return [];
   const realUrl = decodeIfWebVpn(decodedUrl);
-  if (!/wiley\.com/i.test(realUrl)) return [];
-  return [transform(`https://onlinelibrary.wiley.com/doi/pdfdirect/${cleanDoi}?download=true`)];
+  // Society and "Advanced" journals live on their own host (advanced.onlinelibrary.wiley.com), which alone hands out their PDF.
+  const host = realUrl.match(/^https?:\/\/((?:[a-z0-9-]+\.)*onlinelibrary\.wiley\.com)(?:[/?#]|$)/i)?.[1];
+  if (!host && !/wiley\.com/i.test(realUrl)) return [];
+  return [transform(`https://${(host || "onlinelibrary.wiley.com").toLowerCase()}/doi/pdfdirect/${cleanDoi}?download=true`)];
 }
 
 const SI_CONTENT_TYPE_EXT = Object.freeze({
