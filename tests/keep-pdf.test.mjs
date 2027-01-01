@@ -21,6 +21,7 @@ const PDF = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2
 test("PDF tabs are saved while loading, also after a check, and never a PDF from another address", async () => {
   const hits = {};
   let passed = false;
+  let linkedFrom = "";
   const server = http.createServer((req, res) => {
     const p = new URL(req.url, "http://x").pathname;
     hits[p] = (hits[p] || 0) + 1;
@@ -30,6 +31,7 @@ test("PDF tabs are saved while loading, also after a check, and never a PDF from
     if (p === "/article") return html("<title>Article</title>");
     if (p === "/go") return res.writeHead(302, { Location: "/plain.pdf" }).end();
     if (p === "/plain.pdf" || p === "/other.pdf") return topLevel ? pdf() : html("no");
+    if (p === "/linked.pdf") { linkedFrom = req.headers.referer; return pdf(); }
     if (p === "/checked.pdf") return topLevel && passed ? pdf() : html("<title>Just a moment...</title><form id='challenge-form'></form>");
     return res.writeHead(404).end();
   });
@@ -64,7 +66,18 @@ test("PDF tabs are saved while loading, also after a check, and never a PDF from
     assert.equal((await proxyGet(PROXY_URL, "/keep-pdf", { target: b.waitingTab })).saved, true);
     assert.ok((await listTargets(PROXY_URL)).length >= 2);
 
-    // 3. an older proxy is replaced, the browser stays
+    // 3. opened like a link on the article page: asked for once, with that page as the referrer
+    const linked = path.join(out, "linked.pdf");
+    const c = await fetchToFile(PROXY_URL, article, `${site}/linked.pdf`, linked, { openedFrom: `${site}/article` });
+    assert.equal(c.ok, true, JSON.stringify(c));
+    assert.equal(hits["/linked.pdf"], 1);
+    assert.equal(linkedFrom, `${site}/article`);
+    passed = false;
+    const d = await fetchToFile(PROXY_URL, article, `${site}/checked.pdf`, path.join(out, "again.pdf"), { openedFrom: `${site}/article` });
+    assert.equal(d.checkHost, "127.0.0.1");
+    assert.ok(d.waitingTab);
+
+    // 4. an older proxy is replaced, the browser stays
     const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
     const health = await (await fetch(PROXY_URL)).json();
     assert.equal(health.version, pkg.version);

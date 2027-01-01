@@ -337,7 +337,9 @@ async function downloadDoi(proxy, doi, outDir, wantSi, debug, { cleanBundle = fa
     for (let ci = 0; ci < meta.cand.length; ci++) {
       if (ci > 0) await sleep(1500);
       const pdfUrl = meta.cand[ci];
-      const got = await fetchToFile(proxy, tab, pdfUrl, pdfPath);
+      // LitFetch patch: see fetchToFile. Only on ScienceDirect itself, not through WebVPN.
+      const openedFrom = /^https:\/\/www\.sciencedirect\.com\//.test(meta.url || "") ? meta.url : "";
+      const got = await fetchToFile(proxy, tab, pdfUrl, pdfPath, { openedFrom });
       if (got.ok) {
         const res = {
           doi,
@@ -387,7 +389,7 @@ async function downloadDoi(proxy, doi, outDir, wantSi, debug, { cleanBundle = fa
           url: meta.url,
           reason: got.err,
           handed_off: true,
-          ...(got.waitingTab ? { waitingTab: got.waitingTab } : {}),
+          ...(got.waitingTab ? { waitingTab: got.waitingTab, check_host: got.checkHost || "" } : {}),
         };
       }
 

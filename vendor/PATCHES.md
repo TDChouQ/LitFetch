@@ -157,3 +157,7 @@ foreach ($f in $files) {
 
 - `scripts/lib/pdf-utils.mjs`：`withTopLevelRetry` 在标签页里打开 PDF 链接时，先让 CDP 代理（`/keep-pdf`）把收到的 PDF 存下来，不再让页面脚本重新请求一次。PDF 阅读页常常不许脚本读取文件，重新请求还可能让出版社再弹一次人机验证。
 - 遇到人机验证时标签页照旧交给用户，不做任何自动点击；用户通过后，同一地址给出的 PDF 直接存为这篇文章。用户在这个标签页里打开别的地址，不会被存。
+
+## ScienceDirect 的 PDF 直接打开（0.5.3）
+
+- `scripts/lib/pdf-utils.mjs`、`scripts/batch_download.mjs`：ScienceDirect 把 PDF 放在另一个网站（`pdf.sciencedirectassets.com`），那里单独做人机验证，文章页脚本的请求会被拒。现在不先用脚本抓，直接从文章页打开 PDF 链接（带上来源页），每篇只请求一次。要验证时记下是哪个网站（`check_host`），提示里写明这是第二道。

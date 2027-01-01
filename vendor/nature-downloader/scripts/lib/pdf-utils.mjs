@@ -11,7 +11,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { evalJs, newTab, navigate, proxyGet, proxyPostUrl, waitForComplete, closeTab, sleep, proxyHeaders } from "./cdp-utils.mjs";
+import { evalJs, newTab, proxyGet, proxyPostUrl, waitForComplete, closeTab, sleep, proxyHeaders } from "./cdp-utils.mjs";
 import { STATUS, classifyWall, wallSignalsExpr, createReloadLoopTracker } from "./status-codes.mjs";
 import { classifyFullTextContent } from "./provider-utils.mjs";
 
@@ -208,7 +208,7 @@ async function keptPdf(proxy, tab) {
   return null;
 }
 
-async function withTopLevelRetry(proxy, url, first, attempt, keepAs = "") {
+async function withTopLevelRetry(proxy, url, first, attempt, keepAs = "", openedFrom = "") {
   if (first.ok) return first;
   let tab = "";
   let keepTab = false;
@@ -216,7 +216,8 @@ async function withTopLevelRetry(proxy, url, first, attempt, keepAs = "") {
     if (keepAs) {
       tab = (await newTab(proxy, "about:blank")).targetId;
       await proxyPostUrl(proxy, "/keep-pdf", keepAs, { target: tab }, 15000).catch(() => {});
-      const failed = await navigate(proxy, tab, url).then(() => null, (e) => e);
+      const failed = await proxyPostUrl(proxy, "/navigate", url, { target: tab, ...(openedFrom ? { referrer: openedFrom } : {}) })
+        .then(() => null, (e) => e);
       const kept = await keptPdf(proxy, tab);
       if (kept) return kept;
       if (failed) throw failed;
@@ -229,7 +230,8 @@ async function withTopLevelRetry(proxy, url, first, attempt, keepAs = "") {
     let page = { url, title: "", hasCitationMeta: false, hasChallengeDom: false };
     let wall = null;
     const tracker = createReloadLoopTracker();
-    for (let i = 0; i < 15; i++) {
+    // ScienceDirect's second check comes right after the first one: show it while the user is still there.
+    for (let i = 0; i < (openedFrom ? 5 : 15); i++) {
       const snap = await evalJs(proxy, tab, wallSignalsExpr()).catch(() => null);
       if (snap && typeof snap === "object") page = snap;
       wall = classifyWall(page.url || "", page.title || "", "", page);
@@ -257,7 +259,7 @@ async function withTopLevelRetry(proxy, url, first, attempt, keepAs = "") {
         status: wall.status,
         err: wall.reason,
         httpStatus: first.httpStatus || 0,
-        ...(isVerification ? { waitingTab: tab, handed_off: true } : { handed_off: false }),
+        ...(isVerification ? { waitingTab: tab, handed_off: true, checkHost: hostnameOf(here) } : { handed_off: false }),
       };
     }
     const late = keepAs && (await keptPdf(proxy, tab)); // it came after a check that cleared by itself
@@ -280,7 +282,18 @@ async function withTopLevelRetry(proxy, url, first, attempt, keepAs = "") {
   }
 }
 
+const hostnameOf = (u) => { try { return new URL(u).hostname; } catch { return ""; } };
+
+/**
+ * opts.openedFrom: address of the article page. Then the link is opened straight away, as a click on it would,
+ * instead of being fetched by the page first: ScienceDirect keeps its PDFs on a second site with its own check,
+ * which refuses the page's fetch, so the paper would be asked for twice.
+ */
 export async function fetchToFile(proxy, target, url, outPath, opts = {}) {
+  if (opts.openedFrom) {
+    const opened = await withTopLevelRetry(proxy, url, { ok: false, err: "" }, (tab, here) => fetchToFileOnce(proxy, tab, here, outPath, opts), path.resolve(outPath), opts.openedFrom);
+    return opened.ok || opened.status ? opened : { ...opened, err: String(opened.err || "").replace(/^fetch failed; top-level retry: /, "") };
+  }
   const first = await fetchToFileOnce(proxy, target, url, outPath, opts);
   return withTopLevelRetry(proxy, url, first, (tab, here) => fetchToFileOnce(proxy, tab, here, outPath, opts), path.resolve(outPath));
 }

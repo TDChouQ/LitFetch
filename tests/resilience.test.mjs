@@ -211,3 +211,20 @@ test("ScienceDirect gets a rest after a burst: other publishers go first, then t
   assert.equal(bg.results[0].status, "rate_limited_local");
   assert.equal(slept, before);
 });
+
+test("a second check on the publisher's PDF site is asked for by name", async () => {
+  const opts = options("second");
+  const log = [];
+  let passes = 0;
+  const res = await downloadLiterature(["10.1016/a"], {
+    ...opts, onLog: (m) => log.push(m),
+    waitForCheckImpl: async () => { passes++; return "passed"; },
+    runJob: async (job) => [passes >= 2 ? { doi: job.dois[0], status: "downloaded", route: "web_access" }
+      : { doi: job.dois[0], status: "sciencedirect_robot_check", url: "https://www.sciencedirect.com/x", waitingTab: `t${passes}`, check_host: passes ? "pdf.sciencedirectassets.com" : "" }],
+  });
+  assert.equal(res.results[0].status, "downloaded");
+  const asked = log.filter((m) => m.includes("需要你操作"));
+  assert.equal(asked.length, 2);
+  assert.doesNotMatch(asked[0], /单独验证/);
+  assert.match(asked[1], /单独验证/);
+});
